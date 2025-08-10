@@ -1,4 +1,4 @@
-// test-suite.js - Updated with correct ANSI expectations
+// test-suite.js - Explicit test cases for maximum readability
 import * as c from "../index.js"
 
 // ============================================================================
@@ -32,35 +32,10 @@ const ANSI_CODES = {
   
   // Proper ANSI resets (specific, not general)
   reset: "\x1b[0m",
-  resetColor: "\x1b[39m",        // Color reset - preserves other formatting
-  resetBackground: "\x1b[49m",   // Background reset
-  resetBold: "\x1b[22m"          // Bold reset
+  resetColor: "\x1b[39m",
+  resetBackground: "\x1b[49m",
+  resetBold: "\x1b[22m"
 }
-
-// Updated to use proper color-specific reset codes
-const COLOR_TEST_DATA = [
-  ["red", ANSI_CODES.red, ANSI_CODES.resetColor],
-  ["green", ANSI_CODES.green, ANSI_CODES.resetColor], 
-  ["blue", ANSI_CODES.blue, ANSI_CODES.resetColor],
-  ["yellow", ANSI_CODES.yellow, ANSI_CODES.resetColor],
-  ["magenta", ANSI_CODES.magenta, ANSI_CODES.resetColor],
-  ["cyan", ANSI_CODES.cyan, ANSI_CODES.resetColor],
-  ["black", ANSI_CODES.black, ANSI_CODES.resetColor],
-  ["white", ANSI_CODES.white, ANSI_CODES.resetColor]
-]
-
-const EDGE_CASE_VALUES = [
-  { value: undefined, name: "undefined" },
-  { value: "", name: "empty string" },
-  { value: 0, name: "zero" },
-  { value: null, name: "null" },
-  { value: true, name: "boolean true" },
-  { value: false, name: "boolean false" },
-  { value: NaN, name: "NaN" },
-  { value: Infinity, name: "Infinity" }
-]
-
-const NUMERIC_VALUES = [new Date(), -1e10, -1, -0.1, 0, 0.1, 1, 1e10]
 
 // ============================================================================
 // TEST RUNNER STATE
@@ -102,114 +77,252 @@ class TestRunner {
 }
 
 // ============================================================================
-// TEST SUITES
+// BASIC COLOR TESTS - EXPLICIT
 // ============================================================================
 
-class BasicFunctionalityTests {
+class BasicColorTests {
   static run(runner) {
-    console.log("\n🎯 Testing Basic Functionality:")
+    console.log("\n🎯 Testing Basic Colors:")
     
-    this.testBasicColors(runner)
-    this.testModifiers(runner)
-    this.testBackgroundColors(runner)
-    this.testChaining(runner)
-    this.testNestedTemplates(runner)
-    this.testProperNesting(runner) // New test for nesting behavior
+    this.testRedColor(runner)
+    this.testGreenColor(runner)
+    this.testBlueColor(runner)
+    this.testYellowColor(runner)
+    this.testMagentaColor(runner)
+    this.testCyanColor(runner)
+    this.testBlackColor(runner)
+    this.testWhiteColor(runner)
   }
 
-  static testBasicColors(runner) {
-    const testCases = [
-      { fn: c.red, text: "This is red text", code: ANSI_CODES.red, name: "red" },
-      { fn: c.green, text: "This is green text", code: ANSI_CODES.green, name: "green" },
-      { fn: c.blue, text: "This is blue text", code: ANSI_CODES.blue, name: "blue" },
-      { fn: c.yellow, text: "This is yellow text", code: ANSI_CODES.yellow, name: "yellow" },
-      { fn: c.magenta, text: "This is magenta text", code: ANSI_CODES.magenta, name: "magenta" },
-      { fn: c.cyan, text: "This is cyan text", code: ANSI_CODES.cyan, name: "cyan" }
-    ]
-
-    testCases.forEach(({ fn, text, code, name }) => {
-      const result = fn(text)
-      runner.assertEqual(
-        result.includes(code), 
-        true, 
-        `${name}() contains ${name} ANSI code`
-      )
-    })
+  static testRedColor(runner) {
+    const result = c.red("This is red text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.red), 
+      true, 
+      "red() contains red ANSI code"
+    )
   }
 
-  static testModifiers(runner) {
-    const modifierTests = [
-      { fn: c.bold, text: "This is bold text", code: ANSI_CODES.bold, name: "bold" },
-      { fn: c.underline, text: "This is underlined text", code: ANSI_CODES.underline, name: "underline" },
-      { fn: c.italic, text: "This is italic text", code: ANSI_CODES.italic, name: "italic" }
-    ]
-
-    modifierTests.forEach(({ fn, text, code, name }) => {
-      const result = fn(text)
-      runner.assertEqual(
-        result.includes(code), 
-        true, 
-        `${name}() contains ${name} ANSI code`
-      )
-    })
+  static testGreenColor(runner) {
+    const result = c.green("This is green text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.green), 
+      true, 
+      "green() contains green ANSI code"
+    )
   }
 
-  static testBackgroundColors(runner) {
-    const bgTests = [
-      { fn: c.bgRed, text: "This has red background", code: ANSI_CODES.bgRed, name: "bgRed" },
-      { fn: c.bgBlue, text: "This has blue background", code: ANSI_CODES.bgBlue, name: "bgBlue" }
-    ]
-
-    bgTests.forEach(({ fn, text, code, name }) => {
-      const result = fn(text)
-      runner.assertEqual(
-        result.includes(code), 
-        true, 
-        `${name}() contains ${name.slice(2).toLowerCase()} background ANSI code`
-      )
-    })
+  static testBlueColor(runner) {
+    const result = c.blue("This is blue text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.blue), 
+      true, 
+      "blue() contains blue ANSI code"
+    )
   }
 
-  static testChaining(runner) {
+  static testYellowColor(runner) {
+    const result = c.yellow("This is yellow text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.yellow), 
+      true, 
+      "yellow() contains yellow ANSI code"
+    )
+  }
+
+  static testMagentaColor(runner) {
+    const result = c.magenta("This is magenta text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.magenta), 
+      true, 
+      "magenta() contains magenta ANSI code"
+    )
+  }
+
+  static testCyanColor(runner) {
+    const result = c.cyan("This is cyan text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.cyan), 
+      true, 
+      "cyan() contains cyan ANSI code"
+    )
+  }
+
+  static testBlackColor(runner) {
+    const result = c.black("This is black text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.black), 
+      true, 
+      "black() contains black ANSI code"
+    )
+  }
+
+  static testWhiteColor(runner) {
+    const result = c.white("This is white text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.white), 
+      true, 
+      "white() contains white ANSI code"
+    )
+  }
+}
+
+// ============================================================================
+// MODIFIER TESTS - EXPLICIT
+// ============================================================================
+
+class ModifierTests {
+  static run(runner) {
+    console.log("\n✨ Testing Modifiers:")
+    
+    this.testBoldModifier(runner)
+    this.testUnderlineModifier(runner)
+    this.testItalicModifier(runner)
+  }
+
+  static testBoldModifier(runner) {
+    const result = c.bold("This is bold text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.bold), 
+      true, 
+      "bold() contains bold ANSI code"
+    )
+  }
+
+  static testUnderlineModifier(runner) {
+    const result = c.underline("This is underlined text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.underline), 
+      true, 
+      "underline() contains underline ANSI code"
+    )
+  }
+
+  static testItalicModifier(runner) {
+    const result = c.italic("This is italic text")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.italic), 
+      true, 
+      "italic() contains italic ANSI code"
+    )
+  }
+}
+
+// ============================================================================
+// BACKGROUND COLOR TESTS - EXPLICIT
+// ============================================================================
+
+class BackgroundColorTests {
+  static run(runner) {
+    console.log("\n🎨 Testing Background Colors:")
+    
+    this.testBgRedColor(runner)
+    this.testBgBlueColor(runner)
+  }
+
+  static testBgRedColor(runner) {
+    const result = c.bgRed("This has red background")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.bgRed), 
+      true, 
+      "bgRed() contains red background ANSI code"
+    )
+  }
+
+  static testBgBlueColor(runner) {
+    const result = c.bgBlue("This has blue background")
+    runner.assertEqual(
+      result.includes(ANSI_CODES.bgBlue), 
+      true, 
+      "bgBlue() contains blue background ANSI code"
+    )
+  }
+}
+
+// ============================================================================
+// CHAINING TESTS - EXPLICIT
+// ============================================================================
+
+class ChainingTests {
+  static run(runner) {
+    console.log("\n🔗 Testing Chaining:")
+    
+    this.testBoldRedChaining(runner)
+    this.testUnderlineCyanChaining(runner)
+  }
+
+  static testBoldRedChaining(runner) {
     const boldRedText = c.red(c.bold("Bold red text"))
-    const underlinedCyanText = c.cyan(c.underline("Underlined cyan text"))
-    
     runner.assertEqual(
       boldRedText.includes(ANSI_CODES.red) && boldRedText.includes(ANSI_CODES.bold), 
       true, 
-      "chaining red(bold()) works"
+      "chaining red(bold()) works correctly"
     )
-    
+  }
+  
+  static testBoldRedChaining(runner) {
+    const yellowWords = c.yellow(`foo ${c.red('red')} bar ${c.cyan('cyan')} baz`)
+    runner.assertEqual(
+      yellowWords,
+      '\u001b[33mfoo \u001b[31mred\u001b[39m\u001b[33m bar \u001b[36mcyan\u001b[39m\u001b[33m baz\u001b[39m',
+      "chaining yellow(red(), cyan()) works correctly"
+    )
+  }
+
+  static testUnderlineCyanChaining(runner) {
+    const underlinedCyanText = c.cyan(c.underline("Underlined cyan text"))
     runner.assertEqual(
       underlinedCyanText.includes(ANSI_CODES.cyan) && underlinedCyanText.includes(ANSI_CODES.underline), 
       true, 
-      "chaining cyan(underline()) works"
+      "chaining cyan(underline()) works correctly"
     )
   }
+}
 
-  static testNestedTemplates(runner) {
+// ============================================================================
+// NESTING TESTS - EXPLICIT
+// ============================================================================
+
+class NestingTests {
+  static run(runner) {
+    console.log("\n🪆 Testing Nested Templates:")
+    
+    this.testNestedTemplateStructure(runner)
+    this.testProperBoldRedNesting(runner)
+    this.testBackgroundForegroundNesting(runner)
+  }
+
+  static testNestedTemplateStructure(runner) {
     const nestedTemplate = c.yellow(`foo ${c.bold(c.red('red'))} bar ${c.cyan('cyan')} baz`)
     console.log("Nested template result:", JSON.stringify(nestedTemplate))
     
-    const templateTests = [
-      { condition: nestedTemplate.startsWith(ANSI_CODES.yellow), name: "nested template starts with yellow" },
-      { condition: nestedTemplate.includes(ANSI_CODES.red), name: "nested template contains red color" },
-      { condition: nestedTemplate.includes(ANSI_CODES.bold), name: "nested template contains bold" },
-      { condition: nestedTemplate.includes(ANSI_CODES.cyan), name: "nested template contains cyan" }
-    ]
-
-    templateTests.forEach(({ condition, name }) => {
-      runner.assertEqual(condition, true, name)
-    })
+    runner.assertEqual(
+      nestedTemplate.startsWith(ANSI_CODES.yellow), 
+      true, 
+      "nested template starts with yellow"
+    )
+    
+    runner.assertEqual(
+      nestedTemplate.includes(ANSI_CODES.red), 
+      true, 
+      "nested template contains red color"
+    )
+    
+    runner.assertEqual(
+      nestedTemplate.includes(ANSI_CODES.bold), 
+      true, 
+      "nested template contains bold"
+    )
+    
+    runner.assertEqual(
+      nestedTemplate.includes(ANSI_CODES.cyan), 
+      true, 
+      "nested template contains cyan"
+    )
   }
 
-  // New test to verify proper nesting behavior
-  static testProperNesting(runner) {
-    // Test that bold+red preserves bold when red is reset
+  static testProperBoldRedNesting(runner) {
     const boldRed = c.bold(c.red("text"))
-    
-    // Should contain: bold_open + red_open + "text" + red_close + bold_close
-    // With proper nesting, red_close should not reset bold
     const expectedPattern = /\x1b\[1m\x1b\[31mtext\x1b\[39m.*\x1b\[22m/
     
     runner.assertEqual(
@@ -217,8 +330,9 @@ class BasicFunctionalityTests {
       true,
       "proper nesting: bold(red()) preserves bold after color reset"
     )
-    
-    // Test background + foreground nesting
+  }
+
+  static testBackgroundForegroundNesting(runner) {
     const bgRedCyan = c.bgRed(c.cyan("text"))
     runner.assertEqual(
       bgRedCyan.includes(ANSI_CODES.resetColor) && bgRedCyan.includes(ANSI_CODES.resetBackground),
@@ -228,55 +342,234 @@ class BasicFunctionalityTests {
   }
 }
 
-class ChalkLikeBehaviorTests {
+// ============================================================================
+// ANSI FORMATTING TESTS - EXPLICIT
+// ============================================================================
+
+class AnsiFormattingTests {
   static run(runner) {
-    console.log("\n🎨 Testing Proper ANSI Behavior (Better than Chalk):")
+    console.log("\n🎯 Testing Proper ANSI Formatting:")
     
-    this.testSimpleColorFormatting(runner)
-    this.testNumericValues(runner)
-    this.testEdgeCases(runner)
+    this.testRedAnsiFormatting(runner)
+    this.testGreenAnsiFormatting(runner)
+    this.testBlueAnsiFormatting(runner)
+    this.testYellowAnsiFormatting(runner)
+    this.testMagentaAnsiFormatting(runner)
+    this.testCyanAnsiFormatting(runner)
+    this.testBlackAnsiFormatting(runner)
+    this.testWhiteAnsiFormatting(runner)
   }
 
-  static testSimpleColorFormatting(runner) {
-    COLOR_TEST_DATA.forEach(([colorName, openCode, closeCode]) => {
-      const expected = openCode + colorName + closeCode
-      const actual = c[colorName](colorName)
-      runner.assertEqual(actual, expected, `proper ANSI ${colorName}() - specific color reset`)
-    })
+  static testRedAnsiFormatting(runner) {
+    const expected = ANSI_CODES.red + "red" + ANSI_CODES.resetColor
+    const actual = c.red("red")
+    runner.assertEqual(actual, expected, "proper ANSI red() - specific color reset")
   }
 
-  static testNumericValues(runner) {
-    NUMERIC_VALUES.forEach((value) => {
-      const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
-      const actual = c.red(value)
-      runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
-    })
+  static testGreenAnsiFormatting(runner) {
+    const expected = ANSI_CODES.green + "green" + ANSI_CODES.resetColor
+    const actual = c.green("green")
+    runner.assertEqual(actual, expected, "proper ANSI green() - specific color reset")
   }
 
-  static testEdgeCases(runner) {
-    const edgeCaseTests = [
-      { input: undefined, expected: `${ANSI_CODES.blue}undefined${ANSI_CODES.resetColor}`, name: "no arguments" },
-      { input: "", expected: "", name: "empty string" },
-      { input: undefined, expected: `${ANSI_CODES.blue}undefined${ANSI_CODES.resetColor}`, name: "undefined" },
-      { input: 0, expected: `${ANSI_CODES.blue}0${ANSI_CODES.resetColor}`, name: "zero" },
-      { input: NaN, expected: `${ANSI_CODES.blue}NaN${ANSI_CODES.resetColor}`, name: "NaN" },
-      { input: null, expected: `${ANSI_CODES.blue}null${ANSI_CODES.resetColor}`, name: "null" },
-      { input: true, expected: `${ANSI_CODES.blue}true${ANSI_CODES.resetColor}`, name: "boolean true" },
-      { input: false, expected: `${ANSI_CODES.blue}false${ANSI_CODES.resetColor}`, name: "boolean false" },
-      { input: Infinity, expected: `${ANSI_CODES.blue}Infinity${ANSI_CODES.resetColor}`, name: "Infinity" }
-    ]
+  static testBlueAnsiFormatting(runner) {
+    const expected = ANSI_CODES.blue + "blue" + ANSI_CODES.resetColor
+    const actual = c.blue("blue")
+    runner.assertEqual(actual, expected, "proper ANSI blue() - specific color reset")
+  }
 
-    edgeCaseTests.forEach(({ input, expected, name }) => {
-      const actual = input === undefined && name === "no arguments" ? c.blue() : c.blue(input)
-      runner.assertEqual(actual, expected, `proper ANSI blue() with ${name}`)
-    })
+  static testYellowAnsiFormatting(runner) {
+    const expected = ANSI_CODES.yellow + "yellow" + ANSI_CODES.resetColor
+    const actual = c.yellow("yellow")
+    runner.assertEqual(actual, expected, "proper ANSI yellow() - specific color reset")
+  }
+
+  static testMagentaAnsiFormatting(runner) {
+    const expected = ANSI_CODES.magenta + "magenta" + ANSI_CODES.resetColor
+    const actual = c.magenta("magenta")
+    runner.assertEqual(actual, expected, "proper ANSI magenta() - specific color reset")
+  }
+
+  static testCyanAnsiFormatting(runner) {
+    const expected = ANSI_CODES.cyan + "cyan" + ANSI_CODES.resetColor
+    const actual = c.cyan("cyan")
+    runner.assertEqual(actual, expected, "proper ANSI cyan() - specific color reset")
+  }
+
+  static testBlackAnsiFormatting(runner) {
+    const expected = ANSI_CODES.black + "black" + ANSI_CODES.resetColor
+    const actual = c.black("black")
+    runner.assertEqual(actual, expected, "proper ANSI black() - specific color reset")
+  }
+
+  static testWhiteAnsiFormatting(runner) {
+    const expected = ANSI_CODES.white + "white" + ANSI_CODES.resetColor
+    const actual = c.white("white")
+    runner.assertEqual(actual, expected, "proper ANSI white() - specific color reset")
   }
 }
 
+// ============================================================================
+// NUMERIC VALUE TESTS - EXPLICIT
+// ============================================================================
+
+class NumericValueTests {
+  static run(runner) {
+    console.log("\n🔢 Testing Numeric Values:")
+    
+    this.testDateValue(runner)
+    this.testLargeNegativeValue(runner)
+    this.testNegativeOneValue(runner)
+    this.testNegativeDecimalValue(runner)
+    this.testZeroValue(runner)
+    this.testPositiveDecimalValue(runner)
+    this.testPositiveOneValue(runner)
+    this.testLargePositiveValue(runner)
+  }
+
+  static testDateValue(runner) {
+    const testDate = new Date()
+    const expected = `${ANSI_CODES.red}${testDate}${ANSI_CODES.resetColor}`
+    const actual = c.red(testDate)
+    runner.assertEqual(actual, expected, `proper ANSI red() with Date object`)
+  }
+
+  static testLargeNegativeValue(runner) {
+    const value = -1e10
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testNegativeOneValue(runner) {
+    const value = -1
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testNegativeDecimalValue(runner) {
+    const value = -0.1
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testZeroValue(runner) {
+    const value = 0
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testPositiveDecimalValue(runner) {
+    const value = 0.1
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testPositiveOneValue(runner) {
+    const value = 1
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+
+  static testLargePositiveValue(runner) {
+    const value = 1e10
+    const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`
+    const actual = c.red(value)
+    runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`)
+  }
+}
+
+// ============================================================================
+// EDGE CASE TESTS - EXPLICIT
+// ============================================================================
+
+class EdgeCaseTests {
+  static run(runner) {
+    console.log("\n🧪 Testing Edge Cases:")
+    
+    this.testNoArguments(runner)
+    this.testEmptyString(runner)
+    this.testUndefinedValue(runner)
+    this.testZeroValue(runner)
+    this.testNaNValue(runner)
+    this.testNullValue(runner)
+    this.testBooleanTrue(runner)
+    this.testBooleanFalse(runner)
+    this.testInfinityValue(runner)
+  }
+
+  static testNoArguments(runner) {
+    const expected = `${ANSI_CODES.blue}undefined${ANSI_CODES.resetColor}`
+    const actual = c.blue()
+    runner.assertEqual(actual, expected, "proper ANSI blue() with no arguments")
+  }
+
+  static testEmptyString(runner) {
+    const expected = ""
+    const actual = c.blue("")
+    runner.assertEqual(actual, expected, "proper ANSI blue() with empty string")
+  }
+
+  static testUndefinedValue(runner) {
+    const expected = `${ANSI_CODES.blue}undefined${ANSI_CODES.resetColor}`
+    const actual = c.blue(undefined)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with undefined")
+  }
+
+  static testZeroValue(runner) {
+    const expected = `${ANSI_CODES.blue}0${ANSI_CODES.resetColor}`
+    const actual = c.blue(0)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with zero")
+  }
+
+  static testNaNValue(runner) {
+    const expected = `${ANSI_CODES.blue}NaN${ANSI_CODES.resetColor}`
+    const actual = c.blue(NaN)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with NaN")
+  }
+
+  static testNullValue(runner) {
+    const expected = `${ANSI_CODES.blue}null${ANSI_CODES.resetColor}`
+    const actual = c.blue(null)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with null")
+  }
+
+  static testBooleanTrue(runner) {
+    const expected = `${ANSI_CODES.blue}true${ANSI_CODES.resetColor}`
+    const actual = c.blue(true)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with boolean true")
+  }
+
+  static testBooleanFalse(runner) {
+    const expected = `${ANSI_CODES.blue}false${ANSI_CODES.resetColor}`
+    const actual = c.blue(false)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with boolean false")
+  }
+
+  static testInfinityValue(runner) {
+    const expected = `${ANSI_CODES.blue}Infinity${ANSI_CODES.resetColor}`
+    const actual = c.blue(Infinity)
+    runner.assertEqual(actual, expected, "proper ANSI blue() with Infinity")
+  }
+}
+
+// ============================================================================
+// RESET FUNCTION TESTS - EXPLICIT
+// ============================================================================
+
 class ResetFunctionTests {
   static run(runner) {
-    console.log("\n🔄 Testing Reset:")
+    console.log("\n🔄 Testing Reset Function:")
     
+    this.testResetFunction(runner)
+  }
+
+  static testResetFunction(runner) {
     const resetResult = c.reset("reset text")
     const expectedReset = `${ANSI_CODES.reset}reset text${ANSI_CODES.reset}`
     runner.assertEqual(resetResult, expectedReset, "reset() function uses general reset")
@@ -294,9 +587,15 @@ function runAllTests() {
   
   const runner = new TestRunner()
   
-  // Execute test suites
-  BasicFunctionalityTests.run(runner)
-  ChalkLikeBehaviorTests.run(runner)
+  // Execute all test suites
+  BasicColorTests.run(runner)
+  ModifierTests.run(runner)
+  BackgroundColorTests.run(runner)
+  ChainingTests.run(runner)
+  NestingTests.run(runner)
+  AnsiFormattingTests.run(runner)
+  NumericValueTests.run(runner)
+  EdgeCaseTests.run(runner)
   ResetFunctionTests.run(runner)
   
   return runner.printSummary()

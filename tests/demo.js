@@ -25,6 +25,9 @@ console.log("  " + ansiAurora.red(ansiAurora.bold("bold red")) + " " + ansiAuror
 console.log(ansiAurora.yellow(`foo ${ansiAurora.red('red')} bar ${ansiAurora.cyan('cyan')} baz`));
 console.log(ansiAurora.yellow('foo ' + ansiAurora.red('red') + ' bar ' + ansiAurora.cyan('cyan') + ' baz'));
 
+console.log(ansiAurora.red(`${ansiAurora.bold(`${ansiAurora.cyan(`${ansiAurora.yellow("yellow")}cyan`)}`)}red`));
+
+
 console.log("\nBenchmark test pattern:");
 const test = (c) =>
   c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
