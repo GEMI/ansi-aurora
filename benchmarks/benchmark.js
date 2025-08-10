@@ -15,14 +15,15 @@ const test = (c) =>
 
 new bench.Suite()
   .add("  chalk       ", () => test(chalk))
-  .add("  kleur       ", () => test(kleur))
-  .add("  colors      ", () => test(colors))
-  .add("  ansi-colors ", () => test(ansicolors))
+  // .add("  kleur       ", () => test(kleur))
+  // .add("  colors      ", () => test(colors))
+  //.add("  ansi-colors ", () => test(ansicolors))
   .add("  picocolors  ", () => test(picocolors))
-  .add("  cli-color   ", () => test(clicolor))
-  .add("  colorette   ", () => test(colorette))
-  .add("  nanocolors  ", () => test(nanocolors))
   .add("+ ansi-aurora ", () => test(ansiAurora))
+  //.add("  cli-color   ", () => test(clicolor))
+  .add("  colorette   ", () => test(colorette))
+  // .add("  nanocolors  ", () => test(nanocolors))
+
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(name, `${Math.floor(hz).toLocaleString()} ops/sec`.padStart(18))
   )
