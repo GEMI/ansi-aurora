@@ -13,18 +13,17 @@ import * as nanocolors from "nanocolors";
 const test = (c) =>
   c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
 
-console.log("chalk - 2,609,666 ops/sec\npicocolors - 3,957,109 ops/sec");
-
 new bench.Suite()
-  //.add("  chalk       ", () => test(chalk))
+  .add("+ ansi-aurora ", () => test(ansiAurora))
+  .add("  chalk       ", () => test(chalk))
   // .add("  kleur       ", () => test(kleur))
   // .add("  colors      ", () => test(colors))
   //.add("  ansi-colors ", () => test(ansicolors))
-  //.add("  picocolors  ", () => test(picocolors))
-  .add("+ ansi-aurora ", () => test(ansiAurora))
+  .add("  picocolors  ", () => test(picocolors))
+  
   //.add("  cli-color   ", () => test(clicolor))
-  //.add("  colorette   ", () => test(colorette))
-  // .add("  nanocolors  ", () => test(nanocolors))
+  .add("  colorette   ", () => test(colorette))
+  .add("  nanocolors  ", () => test(nanocolors))
 
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(name, `${Math.floor(hz).toLocaleString()} ops/sec`.padStart(18))

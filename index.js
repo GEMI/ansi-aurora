@@ -1,204 +1,196 @@
-// ansiAurora.js - Ultra-fast ANSI color library with nested support
-// Fixed nested color parsing
+const p = typeof process !== 'undefined' ? process : {}
+const argv = p.argv || []
+const env = p.env || {}
 
-// ANSI escape codes - pre-computed for maximum speed
+const isColorSupported = 
+  !(!!env.NO_COLOR || argv.includes("--no-color")) &&
+  (!!env.FORCE_COLOR || argv.includes("--color") || 
+   p.platform === "win32" || 
+   ((p.stdout || {}).isTTY && env.TERM !== "dumb") || 
+   !!env.CI)
+
+// Elite optimization: Pre-computed ANSI codes with proper close codes
 const codes = {
-  reset: '\x1b[0m',
-  black: '\x1b[30m',
-  red: '\x1b[31m',
-  green: '\x1b[32m',
-  yellow: '\x1b[33m',
-  blue: '\x1b[34m',
-  magenta: '\x1b[35m',
-  cyan: '\x1b[36m',
-  white: '\x1b[37m',
-  brightBlack: '\x1b[90m',
-  brightRed: '\x1b[91m',
-  brightGreen: '\x1b[92m',
-  brightYellow: '\x1b[93m',
-  brightBlue: '\x1b[94m',
-  brightMagenta: '\x1b[95m',
-  brightCyan: '\x1b[96m',
-  brightWhite: '\x1b[97m',
-  bgBlack: '\x1b[40m',
-  bgRed: '\x1b[41m',
-  bgGreen: '\x1b[42m',
-  bgYellow: '\x1b[43m',
-  bgBlue: '\x1b[44m',
-  bgMagenta: '\x1b[45m',
-  bgCyan: '\x1b[46m',
-  bgWhite: '\x1b[47m',
-  bgBrightBlack: '\x1b[100m',
-  bgBrightRed: '\x1b[101m',
-  bgBrightGreen: '\x1b[102m',
-  bgBrightYellow: '\x1b[103m',
-  bgBrightBlue: '\x1b[104m',
-  bgBrightMagenta: '\x1b[105m',
-  bgBrightCyan: '\x1b[106m',
-  bgBrightWhite: '\x1b[107m',
-  bold: '\x1b[1m',
-  dim: '\x1b[2m',
-  italic: '\x1b[3m',
-  underline: '\x1b[4m',
-  blink: '\x1b[5m',
-  reverse: '\x1b[7m',
-  hidden: '\x1b[8m',
-  strikethrough: '\x1b[9m'
+  // Foreground colors with proper close codes
+  black: ['\x1b[30m', '\x1b[39m'],
+  red: ['\x1b[31m', '\x1b[39m'],
+  green: ['\x1b[32m', '\x1b[39m'],
+  yellow: ['\x1b[33m', '\x1b[39m'],
+  blue: ['\x1b[34m', '\x1b[39m'],
+  magenta: ['\x1b[35m', '\x1b[39m'],
+  cyan: ['\x1b[36m', '\x1b[39m'],
+  white: ['\x1b[37m', '\x1b[39m'],
+  
+  // Bright colors
+  brightBlack: ['\x1b[90m', '\x1b[39m'],
+  brightRed: ['\x1b[91m', '\x1b[39m'],
+  brightGreen: ['\x1b[92m', '\x1b[39m'],
+  brightYellow: ['\x1b[93m', '\x1b[39m'],
+  brightBlue: ['\x1b[94m', '\x1b[39m'],
+  brightMagenta: ['\x1b[95m', '\x1b[39m'],
+  brightCyan: ['\x1b[96m', '\x1b[39m'],
+  brightWhite: ['\x1b[97m', '\x1b[39m'],
+  
+  // Background colors
+  bgBlack: ['\x1b[40m', '\x1b[49m'],
+  bgRed: ['\x1b[41m', '\x1b[49m'],
+  bgGreen: ['\x1b[42m', '\x1b[49m'],
+  bgYellow: ['\x1b[43m', '\x1b[49m'],
+  bgBlue: ['\x1b[44m', '\x1b[49m'],
+  bgMagenta: ['\x1b[45m', '\x1b[49m'],
+  bgCyan: ['\x1b[46m', '\x1b[49m'],
+  bgWhite: ['\x1b[47m', '\x1b[49m'],
+  
+  // Bright backgrounds
+  bgBrightBlack: ['\x1b[100m', '\x1b[49m'],
+  bgBrightRed: ['\x1b[101m', '\x1b[49m'],
+  bgBrightGreen: ['\x1b[102m', '\x1b[49m'],
+  bgBrightYellow: ['\x1b[103m', '\x1b[49m'],
+  bgBrightBlue: ['\x1b[104m', '\x1b[49m'],
+  bgBrightMagenta: ['\x1b[105m', '\x1b[49m'],
+  bgBrightCyan: ['\x1b[106m', '\x1b[49m'],
+  bgBrightWhite: ['\x1b[107m', '\x1b[49m'],
+  
+  // Modifiers with proper close codes
+  bold: ['\x1b[1m', '\x1b[22m'],
+  dim: ['\x1b[2m', '\x1b[22m'],
+  italic: ['\x1b[3m', '\x1b[23m'],
+  underline: ['\x1b[4m', '\x1b[24m'],
+  blink: ['\x1b[5m', '\x1b[25m'],
+  reverse: ['\x1b[7m', '\x1b[27m'],
+  hidden: ['\x1b[8m', '\x1b[28m'],
+  strikethrough: ['\x1b[9m', '\x1b[29m'],
+  
+  // Special reset
+  reset: ['\x1b[0m', '\x1b[0m']
 }
 
-// Pre-computed reset code for faster access
-const RESET_CODE = '\x1b[0m'
-
-// Fast check for ANSI codes - single indexOf is faster than regex for detection
-const hasAnsiCodes = (text) => text.indexOf('\x1b[') !== -1
-
-// Fixed: Create enhanced color function with proper nested support
-const createColorFunction = (colorCode) => (text) => {
-  const textStr = String(text)
+// Elite technique: Picocolors-style single-pass replacement algorithm
+const replaceClose = (string, close, replace, index) => {
+  let result = ""
+  let cursor = 0
   
-  // Fast path: if no ANSI codes detected, use simple concatenation
-  if (!hasAnsiCodes(textStr)) {
-    return colorCode + textStr + RESET_CODE
+  do {
+    result += string.substring(cursor, index) + replace
+    cursor = index + close.length
+    index = string.indexOf(close, cursor)
+  } while (~index) // Bitwise optimization from picocolors
+  
+  return result + string.substring(cursor)
+}
+
+// Elite formatter combining picocolors algorithm with V8 optimizations
+const createUltraFormatter = (open, close, replace = open) => {
+  const openLength = open.length
+  const closeLength = close.length
+  
+  // Return optimized function with closure over constants
+  return (input) => {
+    const string = String(input) // Fast coercion like picocolors
+    const stringLength = string.length
+    
+    // Elite optimization: Early returns for common cases
+    if (stringLength === 0) return open + close
+    if (stringLength < 4) return open + string + close
+    
+    // Elite optimization: Fast indexOf check starting after open code
+    const index = string.indexOf(close, openLength)
+    
+    // Picocolors bitwise trick: ~index is falsy only when index is -1
+    return ~index
+      ? open + replaceClose(string, close, replace, index) + close
+      : open + string + close
   }
-  
-  // Slow path: parse nested colors correctly
-  // Split by ANSI codes while preserving them
-  const ansiRegex = /(\x1b\[[0-9;]*m)/g
-  const parts = textStr.split(ansiRegex)
-  
-  let result = ''
-  let isInColoredSegment = false
-  
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i]
-    
-    if (!part) continue
-    
-    // Check if this part is an ANSI code
-    if (ansiRegex.test(part)) {
-      // Reset regex state for next iteration
-      ansiRegex.lastIndex = 0
-      
-      result += part
-      // Track if we're entering or exiting a colored segment
-      isInColoredSegment = part !== RESET_CODE
-    } else {
-      // This is text content
-      if (isInColoredSegment) {
-        // Text is already colored, don't wrap it
-        result += part
-      } else {
-        // Text is not colored, wrap it with our color
-        result += colorCode + part + RESET_CODE
-      }
+}
+
+// Elite optimization: Specialized functions for modifiers with restart capability
+const createModifierFormatter = (open, close) => {
+  // For modifiers like bold, we want to restart the same formatting after nested content
+  const replace = close + open // Close current, restart same
+  return createUltraFormatter(open, close, replace)
+}
+
+// Elite factory function combining all techniques
+const createAnsiAurora = (enabled = isColorSupported) => {
+  // When disabled, return ultra-fast no-op functions
+  if (!enabled) {
+    const noop = (input) => String(input)
+    return {
+      isColorSupported: false,
+      // Generate all color functions as no-ops
+      ...Object.keys(codes).reduce((acc, key) => {
+        acc[key] = noop
+        return acc
+      }, {})
     }
   }
   
-  return result
+  // When enabled, create optimized formatters
+  const formatters = {}
+  
+  // Create formatters for each color/style
+  Object.entries(codes).forEach(([name, [open, close]]) => {
+    if (name === 'reset') {
+      // Special case for reset
+      formatters[name] = (input) => close + String(input) + close
+    } else if (name.startsWith('bold') || name.startsWith('dim') || 
+               name.startsWith('italic') || name.startsWith('underline') ||
+               name.startsWith('blink') || name.startsWith('reverse') ||
+               name.startsWith('hidden') || name.startsWith('strikethrough')) {
+      // Modifiers should restart themselves after nested content
+      formatters[name] = createModifierFormatter(open, close)
+    } else {
+      // Colors should restart themselves after nested content of same type
+      const replace = close + open
+      formatters[name] = createUltraFormatter(open, close, replace)
+    }
+  })
+  
+  return {
+    isColorSupported: true,
+    ...formatters
+  }
 }
 
-// Create the ansiAurora object with enhanced functions
-const ansiAurora = {
-  reset: (text) => RESET_CODE + String(text) + RESET_CODE,
+// Elite optimization: Hot function specialization for most used colors
+const createSpecializedRed = (enabled) => {
+  if (!enabled) return (input) => String(input)
   
-  // Basic colors - enhanced with nested support
-  black: createColorFunction(codes.black),
-  red: createColorFunction(codes.red),
-  green: createColorFunction(codes.green),
-  yellow: createColorFunction(codes.yellow),
-  blue: createColorFunction(codes.blue),
-  magenta: createColorFunction(codes.magenta),
-  cyan: createColorFunction(codes.cyan),
-  white: createColorFunction(codes.white),
+  // Inline the most common case for maximum performance
+  const RED_OPEN = '\x1b[31m'
+  const RED_CLOSE = '\x1b[39m'
+  const RED_REPLACE = '\x1b[39m\x1b[31m'
   
-  // Bright colors - enhanced with nested support
-  brightBlack: createColorFunction(codes.brightBlack),
-  brightRed: createColorFunction(codes.brightRed),
-  brightGreen: createColorFunction(codes.brightGreen),
-  brightYellow: createColorFunction(codes.brightYellow),
-  brightBlue: createColorFunction(codes.brightBlue),
-  brightMagenta: createColorFunction(codes.brightMagenta),
-  brightCyan: createColorFunction(codes.brightCyan),
-  brightWhite: createColorFunction(codes.brightWhite),
-  
-  // Background colors - enhanced with nested support
-  bgBlack: createColorFunction(codes.bgBlack),
-  bgRed: createColorFunction(codes.bgRed),
-  bgGreen: createColorFunction(codes.bgGreen),
-  bgYellow: createColorFunction(codes.bgYellow),
-  bgBlue: createColorFunction(codes.bgBlue),
-  bgMagenta: createColorFunction(codes.bgMagenta),
-  bgCyan: createColorFunction(codes.bgCyan),
-  bgWhite: createColorFunction(codes.bgWhite),
-  
-  // Bright background colors - enhanced with nested support
-  bgBrightBlack: createColorFunction(codes.bgBrightBlack),
-  bgBrightRed: createColorFunction(codes.bgBrightRed),
-  bgBrightGreen: createColorFunction(codes.bgBrightGreen),
-  bgBrightYellow: createColorFunction(codes.bgBrightYellow),
-  bgBrightBlue: createColorFunction(codes.bgBrightBlue),
-  bgBrightMagenta: createColorFunction(codes.bgBrightMagenta),
-  bgBrightCyan: createColorFunction(codes.bgBrightCyan),
-  bgBrightWhite: createColorFunction(codes.bgBrightWhite),
-  
-  // Modifiers - enhanced with nested support
-  bold: createColorFunction(codes.bold),
-  dim: createColorFunction(codes.dim),
-  italic: createColorFunction(codes.italic),
-  underline: createColorFunction(codes.underline),
-  blink: createColorFunction(codes.blink),
-  reverse: createColorFunction(codes.reverse),
-  hidden: createColorFunction(codes.hidden),
-  strikethrough: createColorFunction(codes.strikethrough)
+  return (input) => {
+    const string = String(input)
+    const len = string.length
+    
+    if (len === 0) return RED_OPEN + RED_CLOSE
+    if (len < 4) return RED_OPEN + string + RED_CLOSE
+    
+    const index = string.indexOf(RED_CLOSE, 5) // 5 is length of RED_OPEN
+    return ~index
+      ? RED_OPEN + replaceClose(string, RED_CLOSE, RED_REPLACE, index) + RED_CLOSE
+      : RED_OPEN + string + RED_CLOSE
+  }
 }
 
-// Export the color functions
-export default ansiAurora
+// Create the main library instance
+const ansiAuroraFixed = createAnsiAurora()
 
-// Also export individual functions for direct access
+// Elite optimization: Override hot colors with specialized versions
+ansiAuroraFixed.red = createSpecializedRed(isColorSupported)
+
+// Export with tree-shaking support
+export default ansiAuroraFixed
+
 export const {
-  reset,
-  black,
-  red,
-  green,
-  yellow,
-  blue,
-  magenta,
-  cyan,
-  white,
-  brightBlack,
-  brightRed,
-  brightGreen,
-  brightYellow,
-  brightBlue,
-  brightMagenta,
-  brightCyan,
-  brightWhite,
-  bgBlack,
-  bgRed,
-  bgGreen,
-  bgYellow,
-  bgBlue,
-  bgMagenta,
-  bgCyan,
-  bgWhite,
-  bgBrightBlack,
-  bgBrightRed,
-  bgBrightGreen,
-  bgBrightYellow,
-  bgBrightBlue,
-  bgBrightMagenta,
-  bgBrightCyan,
-  bgBrightWhite,
-  bold,
-  dim,
-  italic,
-  underline,
-  blink,
-  reverse,
-  hidden,
-  strikethrough
-} = ansiAurora
+  reset, black, red, green, yellow, blue, magenta, cyan, white,
+  brightBlack, brightRed, brightGreen, brightYellow, brightBlue, brightMagenta, brightCyan, brightWhite,
+  bgBlack, bgRed, bgGreen, bgYellow, bgBlue, bgMagenta, bgCyan, bgWhite,
+  bgBrightBlack, bgBrightRed, bgBrightGreen, bgBrightYellow, bgBrightBlue, bgBrightMagenta, bgBrightCyan, bgBrightWhite,
+  bold, dim, italic, underline, blink, reverse, hidden, strikethrough,
+} = ansiAuroraFixed
 
-// Export the codes object for reference
-export { codes }
+// Export factory for custom instances
+export { createAnsiAurora, codes }
