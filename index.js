@@ -1,7 +1,7 @@
 // Ultra-fast ANSI color library with chalk-like raw performance
-// Implements simple nesting with \x1b[0m resets and string conversion for falsy values
+// Optimized for maximum speed with inline functions and direct string operations
 
-// ANSI escape codes
+// ANSI escape codes - pre-computed for maximum speed
 const codes = {
   reset: '\x1b[0m',
   black: '\x1b[30m',
@@ -46,84 +46,62 @@ const codes = {
   strikethrough: '\x1b[9m'
 };
 
-// Helper function to handle falsy values (chalk-like behavior)
-function handleFalsy(text) {
-  // Convert all falsy values to strings for chalk-like compatibility
-  return String(text);
-}
+// Pre-computed reset code for faster access
+const RESET_CODE = '\x1b[0m';
 
-// Helper function to create color functions with \x1b[0m resets
-function createColorFunction(openCode) {
-  return (text) => {
-    const processedText = handleFalsy(text);
-    return openCode + processedText + codes.reset;
-  };
-}
-
-// Helper function to create modifier functions with \x1b[0m resets
-function createModifierFunction(openCode) {
-  return (text) => {
-    const processedText = handleFalsy(text);
-    return openCode + processedText + codes.reset;
-  };
-}
-
-// Create the ansiAurora object with chalk-like behavior
+// Create the ansiAurora object with inline functions for maximum performance
 const ansiAurora = {
-  reset: (text) => {
-    const processedText = handleFalsy(text);
-    return codes.reset + processedText + codes.reset;
-  },
+  reset: (text) => '\x1b[0m' + String(text) + '\x1b[0m',
   
-  // Basic colors
-  black: createColorFunction(codes.black),
-  red: createColorFunction(codes.red),
-  green: createColorFunction(codes.green),
-  yellow: createColorFunction(codes.yellow),
-  blue: createColorFunction(codes.blue),
-  magenta: createColorFunction(codes.magenta),
-  cyan: createColorFunction(codes.cyan),
-  white: createColorFunction(codes.white),
+  // Basic colors - inline for maximum speed
+  black: (text) => '\x1b[30m' + String(text) + RESET_CODE,
+  red: (text) => '\x1b[31m' + String(text) + RESET_CODE,
+  green: (text) => '\x1b[32m' + String(text) + RESET_CODE,
+  yellow: (text) => '\x1b[33m' + String(text) + RESET_CODE,
+  blue: (text) => '\x1b[34m' + String(text) + RESET_CODE,
+  magenta: (text) => '\x1b[35m' + String(text) + RESET_CODE,
+  cyan: (text) => '\x1b[36m' + String(text) + RESET_CODE,
+  white: (text) => '\x1b[37m' + String(text) + RESET_CODE,
   
-  // Bright colors
-  brightBlack: createColorFunction(codes.brightBlack),
-  brightRed: createColorFunction(codes.brightRed),
-  brightGreen: createColorFunction(codes.brightGreen),
-  brightYellow: createColorFunction(codes.brightYellow),
-  brightBlue: createColorFunction(codes.brightBlue),
-  brightMagenta: createColorFunction(codes.brightMagenta),
-  brightCyan: createColorFunction(codes.brightCyan),
-  brightWhite: createColorFunction(codes.brightWhite),
+  // Bright colors - inline for maximum speed
+  brightBlack: (text) => '\x1b[90m' + String(text) + RESET_CODE,
+  brightRed: (text) => '\x1b[91m' + String(text) + RESET_CODE,
+  brightGreen: (text) => '\x1b[92m' + String(text) + RESET_CODE,
+  brightYellow: (text) => '\x1b[93m' + String(text) + RESET_CODE,
+  brightBlue: (text) => '\x1b[94m' + String(text) + RESET_CODE,
+  brightMagenta: (text) => '\x1b[95m' + String(text) + RESET_CODE,
+  brightCyan: (text) => '\x1b[96m' + String(text) + RESET_CODE,
+  brightWhite: (text) => '\x1b[97m' + String(text) + RESET_CODE,
   
-  // Background colors
-  bgBlack: createColorFunction(codes.bgBlack),
-  bgRed: createColorFunction(codes.bgRed),
-  bgGreen: createColorFunction(codes.bgGreen),
-  bgYellow: createColorFunction(codes.bgYellow),
-  bgBlue: createColorFunction(codes.bgBlue),
-  bgMagenta: createColorFunction(codes.bgMagenta),
-  bgCyan: createColorFunction(codes.bgCyan),
-  bgWhite: createColorFunction(codes.bgWhite),
+  // Background colors - inline for maximum speed
+  bgBlack: (text) => '\x1b[40m' + String(text) + RESET_CODE,
+  bgRed: (text) => '\x1b[41m' + String(text) + RESET_CODE,
+  bgGreen: (text) => '\x1b[42m' + String(text) + RESET_CODE,
+  bgYellow: (text) => '\x1b[43m' + String(text) + RESET_CODE,
+  bgBlue: (text) => '\x1b[44m' + String(text) + RESET_CODE,
+  bgMagenta: (text) => '\x1b[45m' + String(text) + RESET_CODE,
+  bgCyan: (text) => '\x1b[46m' + String(text) + RESET_CODE,
+  bgWhite: (text) => '\x1b[47m' + String(text) + RESET_CODE,
   
-  // Bright background colors
-  bgBrightBlack: createColorFunction(codes.bgBrightBlack),
-  bgBrightRed: createColorFunction(codes.bgBrightRed),
-  bgBrightGreen: createColorFunction(codes.bgBrightGreen),
-  bgBrightYellow: createColorFunction(codes.bgBrightYellow),
-  bgBrightBlue: createColorFunction(codes.bgBrightBlue),
-  bgBrightMagenta: createColorFunction(codes.bgBrightMagenta),
-  bgBrightCyan: createColorFunction(codes.bgBrightCyan),
-  bgBrightWhite: createColorFunction(codes.bgBrightWhite),
+  // Bright background colors - inline for maximum speed
+  bgBrightBlack: (text) => '\x1b[100m' + String(text) + RESET_CODE,
+  bgBrightRed: (text) => '\x1b[101m' + String(text) + RESET_CODE,
+  bgBrightGreen: (text) => '\x1b[102m' + String(text) + RESET_CODE,
+  bgBrightYellow: (text) => '\x1b[103m' + String(text) + RESET_CODE,
+  bgBrightBlue: (text) => '\x1b[104m' + String(text) + RESET_CODE,
+  bgBrightMagenta: (text) => '\x1b[105m' + String(text) + RESET_CODE,
+  bgBrightCyan: (text) => '\x1b[106m' + String(text) + RESET_CODE,
+  bgBrightWhite: (text) => '\x1b[107m' + String(text) + RESET_CODE,
   
-  // Modifiers
-  bold: createModifierFunction(codes.bold),
-  dim: createModifierFunction(codes.dim),
-  italic: createModifierFunction(codes.italic),
-  underline: createModifierFunction(codes.underline),
-  blink: createModifierFunction(codes.blink),
-  reverse: createModifierFunction(codes.reverse),
-  hidden: createModifierFunction(codes.hidden),
-  strikethrough: createModifierFunction(codes.strikethrough)
+  // Modifiers - inline for maximum speed
+  bold: (text) => '\x1b[1m' + String(text) + RESET_CODE,
+  dim: (text) => '\x1b[2m' + String(text) + RESET_CODE,
+  italic: (text) => '\x1b[3m' + String(text) + RESET_CODE,
+  underline: (text) => '\x1b[4m' + String(text) + RESET_CODE,
+  blink: (text) => '\x1b[5m' + String(text) + RESET_CODE,
+  reverse: (text) => '\x1b[7m' + String(text) + RESET_CODE,
+  hidden: (text) => '\x1b[8m' + String(text) + RESET_CODE,
+  strikethrough: (text) => '\x1b[9m' + String(text) + RESET_CODE
 };
 
 // Export the color functions
