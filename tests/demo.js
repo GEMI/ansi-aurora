@@ -28,6 +28,46 @@ console.log(ansiAurora.yellow('foo ' + ansiAurora.red('red') + ' bar ' + ansiAur
 console.log(ansiAurora.red(`${ansiAurora.bold(`${ansiAurora.cyan(`${ansiAurora.yellow("yellow")}cyan`)}`)}red`));
 
 
+console.log(
+  ansiAurora.yellow(
+    `foo ${ansiAurora.red('rasddadasdadasdasdasdasdsaasdasdasdasdasdsadasdasdasdasdasdasdasdasdasdasded')} bar ${ansiAurora.cyan('cyan')} baz ` +
+    `${ansiAurora.green('green')} and ${ansiAurora.magenta('magenta')} text ` +
+    `with ${ansiAurora.blue('blue')} highlights and ${ansiAurora.white('white')} contrasts ` +
+    `— plus numbers: ${ansiAurora.red(123456746546546546545646546546545646546545646546546890)} and symbols: ${ansiAurora.green('!@#$adadasdasdasdasdasdasasdasdasdasdasasdasdasd%^&*()')} ` +
+    `\n` +
+    `This is a multi-line test string containing various ${ansiAurora.cyan('nested')} ` +
+    `${ansiAurora.yellow(`and ${ansiAurora.red('deadasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdep')} combinations`)} `
+  )
+);
+
+console.log(
+  ansiAurora.yellow(
+    `foasdfasdfadsfasffdsfo ${
+      ansiAurora.red(
+        `reasfasdfadsfadsfdsfadsfdsd and ${
+          ansiAurora.cyan(
+            `cyasafasdfadsfasdfasdfn inside red and ${
+              ansiAurora.green(
+                `greasfasdfadsfasdfsadfdsen inside cyan and ${
+                  ansiAurora.magenta(
+                    `magesdfadsfasfsafasfasdfnta inside green and ${
+                      ansiAurora.blue(
+                        `blasfasfadsfadsfsdfSue inside magenta and ${
+                          ansiAurora.white('finally white')
+                        }`
+                      )
+                    }`
+                  )
+                }`
+              )
+            }`
+          )
+        }`
+      )
+    } end`
+  )
+);
+
 console.log("\nBenchmark test pattern:");
 const test = (c) =>
   c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
