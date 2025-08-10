@@ -158,4 +158,4 @@ export const {
 } = ansiAuroraFixed
 
 // Export factory for custom instances
-export { createAnsiAurora, codes }
+export { createAnsiAurora, codes, replaceClose }
