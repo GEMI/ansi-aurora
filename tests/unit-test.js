@@ -576,6 +576,26 @@ class ResetFunctionTests {
   }
 }
 
+class ReplaceCloseFunctionTests {
+  static run(runner) {
+    console.log("\n🔄 Testing Replace Close Function:")
+    
+    this.testReplaceCloseFunction(runner)
+  }
+
+  static testReplaceCloseFunction(runner) {
+    const replaceResult = c.replaceClose("replace CLOSE text", "CLOSE", "ABC", "8")
+    const expectedReplace = 'replace ABC'
+    runner.assertEqual(replaceResult, expectedReplace, "replaceClose() function replaces text correctly")
+  }
+
+  static testResetFunction(runner) {
+    const resetResult = c.reset("reset text")
+    const expectedReset = `${ANSI_CODES.reset}reset text${ANSI_CODES.reset}`
+    runner.assertEqual(resetResult, expectedReset, "reset() function uses general reset")
+  }
+}
+
 // ============================================================================
 // MAIN TEST EXECUTION
 // ============================================================================
@@ -597,7 +617,8 @@ function runAllTests() {
   NumericValueTests.run(runner)
   EdgeCaseTests.run(runner)
   ResetFunctionTests.run(runner)
-  
+  ReplaceCloseFunctionTests.run(runner)
+
   return runner.printSummary()
 }
 
