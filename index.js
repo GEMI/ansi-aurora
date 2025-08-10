@@ -81,45 +81,38 @@ const replaceClose = (string, close, replace, index) => {
 
 // Elite formatter combining picocolors algorithm with V8 optimizations
 const createUltraFormatter = (open, close, replace = open) => {
-  const openLength = open.length
-  const closeLength = close.length
+  // Pre-compile template structure for V8
+  const emptyTemplate = `${open}${close}`
   
-  // Return optimized function with closure over constants
   return (input) => {
-    const string = String(input) // Fast coercion like picocolors
+    const string = "" + input
     const stringLength = string.length
     
-    // Elite optimization: Early returns for common cases
-    if (stringLength === 0) return open + close
-    if (stringLength < 4) return open + string + close
+    // V8 optimizes these template patterns
+    if (stringLength === 0) return emptyTemplate
+    if (stringLength < 4) return `${open}${string}${close}`
     
-    // Elite optimization: Fast indexOf check starting after open code
-    const index = string.indexOf(close, openLength)
-    
-    // Picocolors bitwise trick: ~index is falsy only when index is -1
+    const index = string.indexOf(close, open.length)
     return ~index
-      ? open + replaceClose(string, close, replace, index) + close
-      : open + string + close
+      ? `${open}${replaceClose(string, close, replace, index)}${close}`
+      : `${open}${string}${close}`
   }
 }
 
 // Elite optimization: Specialized functions for modifiers with restart capability
 const createModifierFormatter = (open, close) => {
-  // For modifiers like bold, we want to restart the same formatting after nested content
-  const replace = close + open // Close current, restart same
-  return createUltraFormatter(open, close, replace)
+  return createUltraFormatter(open, close, close + open)
 }
 
-// Elite factory function combining all techniques
+
 const createAnsiAurora = (enabled = isColorSupported) => {
   // When disabled, return ultra-fast no-op functions
   if (!enabled) {
-    const noop = (input) => String(input)
     return {
       isColorSupported: false,
       // Generate all color functions as no-ops
       ...Object.keys(codes).reduce((acc, key) => {
-        acc[key] = noop
+        acc[key] = (input) => input
         return acc
       }, {})
     }
@@ -140,9 +133,7 @@ const createAnsiAurora = (enabled = isColorSupported) => {
       // Modifiers should restart themselves after nested content
       formatters[name] = createModifierFormatter(open, close)
     } else {
-      // Colors should restart themselves after nested content of same type
-      const replace = close + open
-      formatters[name] = createUltraFormatter(open, close, replace)
+      formatters[name] = createUltraFormatter(open, close, close + open)
     }
   })
   
@@ -152,34 +143,8 @@ const createAnsiAurora = (enabled = isColorSupported) => {
   }
 }
 
-// Elite optimization: Hot function specialization for most used colors
-const createSpecializedRed = (enabled) => {
-  if (!enabled) return (input) => String(input)
-  
-  // Inline the most common case for maximum performance
-  const RED_OPEN = '\x1b[31m'
-  const RED_CLOSE = '\x1b[39m'
-  const RED_REPLACE = '\x1b[39m\x1b[31m'
-  
-  return (input) => {
-    const string = String(input)
-    const len = string.length
-    
-    if (len === 0) return RED_OPEN + RED_CLOSE
-    if (len < 4) return RED_OPEN + string + RED_CLOSE
-    
-    const index = string.indexOf(RED_CLOSE, 5) // 5 is length of RED_OPEN
-    return ~index
-      ? RED_OPEN + replaceClose(string, RED_CLOSE, RED_REPLACE, index) + RED_CLOSE
-      : RED_OPEN + string + RED_CLOSE
-  }
-}
-
 // Create the main library instance
 const ansiAuroraFixed = createAnsiAurora()
-
-// Elite optimization: Override hot colors with specialized versions
-ansiAuroraFixed.red = createSpecializedRed(isColorSupported)
 
 // Export with tree-shaking support
 export default ansiAuroraFixed

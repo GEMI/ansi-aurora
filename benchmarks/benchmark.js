@@ -11,7 +11,7 @@ import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
 
 const test = (c) =>
-  c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
+  c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow color text")} cyan color test`)}`)} red color text`);
 
 new bench.Suite()
   .add("+ ansi-aurora ", () => test(ansiAurora))
