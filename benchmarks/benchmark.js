@@ -1,5 +1,4 @@
 import * as ansiAurora from "../index.js";
-
 import bench from "benchmark";
 import chalk from "chalk";
 import kleur from "kleur";
@@ -10,70 +9,79 @@ import clicolor from "cli-color";
 import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
 
-const simpleTest = (c) =>
-  c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow color text")} cyan color test`)}`)} red color text`);
 
-
-const deeplyNestedTest = (ansiAurora) =>
-  ansiAurora.yellow(
-    `foasdfasdfadsfasffdsfo ${
-      ansiAurora.red(
-        `reasfasdfadsfadsfdsfadsfdsd and ${
-          ansiAurora.cyan(
-            `cyasafasdfadsfasdfasdfn inside red and ${
-              ansiAurora.green(
-                `greasfasdfadsfasdfsadfdsen inside cyan and ${
-                  ansiAurora.magenta(
-                    `magesdfadsfasfsafasfasdfnta inside green and ${
-                      ansiAurora.blue(
-                        `blasfasfadsfadsfsdfSue inside magenta and ${
-                          ansiAurora.white('finally white')
-                        }`
-                      )
-                    }`
-                  )
-                }`
-              )
-            }`
-          )
-        }`
-      )
-    } end`
+const longString = "lorem ipsum ".repeat(1000); // ~12KB
+const manyClosers = "\x1b[39m".repeat(100) + "text"; // Many close codes
+const deeplyNested = (c) =>
+  c.yellow(
+    `foasdf${"x".repeat(1000)}${c.red(
+      `reasf${"y".repeat(1000)}${c.cyan(
+        `cyas${"z".repeat(1000)}${c.green(
+          `greas${"w".repeat(1000)}${c.magenta(
+            `mages${"v".repeat(1000)}${c.blue(
+              `blas${"u".repeat(1000)}${c.white(
+                `whit${"t".repeat(1000)}`
+              )}`
+            )}`
+          )}`
+        )}`
+      )}`
+    )} end`
   );
 
+const edgeCases = [
+  "", // Empty string
+  "simple text", // Short, no ANSI codes
+  "\x1b[31m\x1b[39m".repeat(50), // Many ANSI codes
+  longString, // Large string
+];
 
-new bench.Suite()
-  .add("+ ansi-aurora ", () => simpleTest(ansiAurora))
-  .add("  chalk       ", () => simpleTest(chalk))
-  // .add("  kleur       ", () => test(kleur))
-  // .add("  colors      ", () => test(colors))
-  //.add("  ansi-colors ", () => test(ansicolors))
-  .add("  picocolors  ", () => simpleTest(picocolors))
+// Test functions
+const simpleTest = (c) =>
+  c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
 
-  //.add("  cli-color   ", () => test(clicolor))
-  .add("  colorette   ", () => simpleTest(colorette))
-  .add("  nanocolors  ", () => simpleTest(nanocolors))
+const manyClosersTest = (c) =>
+  c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
 
+const edgeCaseTest = (c) =>
+  edgeCases.map((input) => c.red(c.bold(c.cyan(input))));
+
+// Benchmark suites
+new bench.Suite("Simple Test (Long String)")
+  .add("+ ansi-aurora", () => simpleTest(ansiAurora))
+  .add("picocolors  ", () => simpleTest(picocolors))
+  .add("colorette   ", () => simpleTest(colorette))
   .on("cycle", ({ target: { name, hz } }) =>
-    console.log(name, `${Math.floor(hz).toLocaleString()} ops/sec`.padStart(18))
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
+  .on("complete", () => console.log("\n"))
   .run();
 
-new bench.Suite()
-  .add("+ ansi-aurora ", () => deeplyNestedTest(ansiAurora))
-  .add("  chalk       ", () => deeplyNestedTest(chalk))
-  // .add("  kleur       ", () => deeplyNestedTest(kleur))
-  // .add("  colors      ", () => deeplyNestedTest(colors))
-  //.add("  ansi-colors ", () => deeplyNestedTest(ansicolors))
-  .add("  picocolors  ", () => deeplyNestedTest(picocolors))
-  
-  //.add("  cli-color   ", () => deeplyNestedTest(clicolor))
-  .add("  colorette   ", () => deeplyNestedTest(colorette))
-  .add("  nanocolors  ", () => deeplyNestedTest(nanocolors))
-
+new bench.Suite("Deeply Nested Test")
+  .add("+ ansi-aurora", () => deeplyNested(ansiAurora))
+  .add("picocolors  ", () => deeplyNested(picocolors))
+  .add("colorette   ", () => deeplyNested(colorette))
   .on("cycle", ({ target: { name, hz } }) =>
-    console.log(name, `${Math.floor(hz).toLocaleString()} ops/sec`.padStart(18))
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
+  .on("complete", () => console.log("\n"))
   .run();
 
+new bench.Suite("Many Close Codes Test")
+  .add("+ ansi-aurora", () => manyClosersTest(ansiAurora))
+  .add("picocolors  ", () => manyClosersTest(picocolors))
+  .add("colorette   ", () => manyClosersTest(colorette))
+  .on("cycle", ({ target: { name, hz } }) =>
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+  )
+  .on("complete", () => console.log("\n"))
+  .run();
 
+new bench.Suite("Edge Cases Test")
+  .add("+ ansi-aurora", () => edgeCaseTest(ansiAurora))
+  .add("picocolors  ", () => edgeCaseTest(picocolors))
+  .add("colorette   ", () => edgeCaseTest(colorette))
+  .on("cycle", ({ target: { name, hz } }) =>
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+  )
+  .run();
