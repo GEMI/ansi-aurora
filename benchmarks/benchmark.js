@@ -32,7 +32,7 @@ const deeplyNested = (c) =>
   );
 
 
-const simpleStringReplaceTest = (c) => `Simple string with a few replaces ${c.red(' This text is red ')} red color test ${c.bgBlue("blue bg")}}`;
+const simpleStringReplaceTest = (c) => `Simple string with a few replaces ${c.red(' This text is red ')} red color test ${c.bgBlue("blue bg")}}`
 const nestedStringReplaceTest = (c) => `Nested styles ${c.red(`${c.bold(`${c.cyan(`${c.yellow("string yellow")} cyan color test`)}`)} red color test`)} red color test ${c.bgBlue("blue bg")}}`;
 const manyClosersTest = (c) => c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
 
@@ -42,6 +42,7 @@ new bench.Suite("Simple Test")
   .add("ansi-aurora (eager)", () => simpleStringReplaceTest(eager))
   .add("ansi-aurora (lazy)", () => simpleStringReplaceTest(lazy))
   .add("picocolors  ", () => simpleStringReplaceTest(picocolors))
+  .add("nanocolors  ", () => simpleStringReplaceTest(nanocolors))
   .add("colorette   ", () => simpleStringReplaceTest(colorette))
   .add("chalk       ", () => simpleStringReplaceTest(chalk))
   .add("kleur       ", () => simpleStringReplaceTest(kleur))
@@ -58,6 +59,7 @@ new bench.Suite("Test for Nested String Replace")
   .add("ansi-aurora (eager)", () => nestedStringReplaceTest(eager))
   .add("ansi-aurora (lazy)", () => nestedStringReplaceTest(lazy))
   .add("picocolors  ", () => nestedStringReplaceTest(picocolors))
+  .add("nanocolors  ", () => nestedStringReplaceTest(nanocolors))
   .add("colorette   ", () => nestedStringReplaceTest(colorette))
   .add("chalk       ", () => nestedStringReplaceTest(chalk))
   .add("kleur       ", () => nestedStringReplaceTest(kleur))
@@ -74,6 +76,7 @@ new bench.Suite("Test for dealing with many closers")
   .add("ansi-aurora (eager)", () => manyClosersTest(eager))
   .add("ansi-aurora (lazy)", () => manyClosersTest(lazy))
   .add("picocolors  ", () => manyClosersTest(picocolors))
+  .add("nanocolors  ", () => manyClosersTest(nanocolors))
   .add("colorette   ", () => manyClosersTest(colorette))
   .add("chalk       ", () => manyClosersTest(chalk))
   .add("kleur       ", () => manyClosersTest(kleur))
@@ -95,6 +98,7 @@ new bench.Suite("Test for Deeply Nested structures")
   .add("kleur       ", () => deeplyNested(kleur))
   .add("ansi-colors ", () => deeplyNested(ansicolors))
   .add("cli-color   ", () => deeplyNested(clicolor))
+  .add("nanocolors  ", () => deeplyNested(nanocolors))
   .on("start", () => console.log("\nStarting: Deeply Nested structures Test"))
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
