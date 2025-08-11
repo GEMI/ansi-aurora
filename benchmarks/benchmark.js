@@ -11,6 +11,8 @@ import * as nanocolors from "nanocolors";
 
 
 const longString = "lorem ipsum ".repeat(1000); // ~12KB
+const eager = ansiAurora;
+const lazy = ansiAurora.createAnsiAuroraLazy(true);
 const manyClosers = "\x1b[39m".repeat(100) + "text"; // Many close codes
 const deeplyNested = (c) =>
   c.yellow(
@@ -37,18 +39,14 @@ const edgeCases = [
 ];
 
 // Test functions
-const simpleTest = (c) =>
-  c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
+const simpleTest = (c) => c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
+const manyClosersTest = (c) => c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
 
-const manyClosersTest = (c) =>
-  c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
-
-const edgeCaseTest = (c) =>
-  edgeCases.map((input) => c.red(c.bold(c.cyan(input))));
 
 // Benchmark suites
 new bench.Suite("Simple Test (Long String)")
-  .add("+ ansi-aurora", () => simpleTest(ansiAurora))
+  .add("+ ansi-aurora (eager)", () => simpleTest(eager))
+  .add("+ ansi-aurora (lazy)", () => simpleTest(lazy))
   .add("picocolors  ", () => simpleTest(picocolors))
   .add("colorette   ", () => simpleTest(colorette))
   .on("cycle", ({ target: { name, hz } }) =>
@@ -57,18 +55,9 @@ new bench.Suite("Simple Test (Long String)")
   .on("complete", () => console.log("\n"))
   .run();
 
-new bench.Suite("Deeply Nested Test")
-  .add("+ ansi-aurora", () => deeplyNested(ansiAurora))
-  .add("picocolors  ", () => deeplyNested(picocolors))
-  .add("colorette   ", () => deeplyNested(colorette))
-  .on("cycle", ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on("complete", () => console.log("\n"))
-  .run();
-
-new bench.Suite("Many Close Codes Test")
-  .add("+ ansi-aurora", () => manyClosersTest(ansiAurora))
+new bench.Suite("Simple Test (Many closers)")
+  .add("+ ansi-aurora (eager)", () => manyClosersTest(eager))
+  .add("+ ansi-aurora (lazy)", () => manyClosersTest(lazy))
   .add("picocolors  ", () => manyClosersTest(picocolors))
   .add("colorette   ", () => manyClosersTest(colorette))
   .on("cycle", ({ target: { name, hz } }) =>
@@ -77,11 +66,13 @@ new bench.Suite("Many Close Codes Test")
   .on("complete", () => console.log("\n"))
   .run();
 
-new bench.Suite("Edge Cases Test")
-  .add("+ ansi-aurora", () => edgeCaseTest(ansiAurora))
-  .add("picocolors  ", () => edgeCaseTest(picocolors))
-  .add("colorette   ", () => edgeCaseTest(colorette))
+new bench.Suite("Deeply Nested Test")
+  .add("+ ansi-aurora (eager)", () => deeplyNested(eager))
+  .add("+ ansi-aurora (lazy)", () => deeplyNested(lazy))
+  .add("picocolors  ", () => deeplyNested(picocolors))
+  .add("colorette   ", () => deeplyNested(colorette))
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
+  .on("complete", () => console.log("\n"))
   .run();
