@@ -289,84 +289,83 @@ export { createAnsiAurora, replaceClose };
 
 // =============== LAZY BUILDER (opt-in, zero-scan rendering) ===============
 
-class LazyNode {
-  constructor(type, value) {
-    this.type = type; // 'text' | 'wrap'
-    this.value = value; // string for 'text', { style, child } for 'wrap'
-  }
-}
+const LAZY_BRAND = Symbol('ansi-aurora-lazy');
 
-class LazyString {
-  constructor(root) {
-    this._root = root;
-  }
+const createLazyNode = (type, value) => ({ type, value });
 
-  toString() {
-    // Single wrap fast-path: open + text + close
-    if (this._root.type === 'wrap') {
-      const child = this._root.value.child;
-      if (child.type === 'text') {
-        const style = this._root.value.style;
-        return style.open + child.value + style.close;
+const createLazyString = (root) => {
+  const self = {
+    [LAZY_BRAND]: true,
+    _root: root,
+    toString() {
+      // Single wrap fast-path: open + text + close
+      if (self._root.type === 'wrap') {
+        const child = self._root.value.child;
+        if (child.type === 'text') {
+          const style = self._root.value.style;
+          return style.open + child.value + style.close;
+        }
       }
-    }
-    // Iterative DFS with style stack to restore affected outers on close
-    const parts = [];
-    const renderStack = [this._root, 0]; // node, state: 0 enter, 1 exit
-    const styleStack = [];
+      // Iterative DFS with style stack to restore affected outers on close
+      const parts = [];
+      const renderStack = [self._root, 0]; // node, state: 0 enter, 1 exit
+      const styleStack = [];
 
-    while (renderStack.length) {
-      const state = renderStack.pop();
-      const node = renderStack.pop();
-      if (node.type === 'text') {
-        parts.push(node.value);
-        continue;
-      }
-      const style = node.value.style;
-      if (state === 0) {
-        // enter
-        parts.push(style.open);
-        styleStack.push(style);
-        renderStack.push(node, 1);
-        renderStack.push(node.value.child, 0);
-      } else {
-        // exit
-        styleStack.pop();
-        parts.push(style.close);
-        // If this close resets a category, re-open the nearest outer style with same group
-        if (style.groupKey === '\x1b[0m') {
-          // Reset-all: restore all active outers in order
-          for (let i = 0; i < styleStack.length; i++) {
-            parts.push(styleStack[i].open);
-          }
+      while (renderStack.length) {
+        const state = renderStack.pop();
+        const node = renderStack.pop();
+        if (node.type === 'text') {
+          parts.push(node.value);
+          continue;
+        }
+        const style = node.value.style;
+        if (state === 0) {
+          // enter
+          parts.push(style.open);
+          styleStack.push(style);
+          renderStack.push(node, 1);
+          renderStack.push(node.value.child, 0);
         } else {
-          for (let i = styleStack.length - 1; i >= 0; i--) {
-            const outer = styleStack[i];
-            if (outer.groupKey === style.groupKey) {
-              parts.push(outer.open);
-              break;
+          // exit
+          styleStack.pop();
+          parts.push(style.close);
+          // If this close resets a category, re-open the nearest outer style with same group
+          if (style.groupKey === '\x1b[0m') {
+            // Reset-all: restore all active outers in order
+            for (let i = 0; i < styleStack.length; i++) {
+              parts.push(styleStack[i].open);
+            }
+          } else {
+            for (let i = styleStack.length - 1; i >= 0; i--) {
+              const outer = styleStack[i];
+              if (outer.groupKey === style.groupKey) {
+                parts.push(outer.open);
+                break;
+              }
             }
           }
         }
       }
-    }
-    return parts.join('');
-  }
+      return parts.join('');
+    },
+    [Symbol.toPrimitive]() {
+      return self.toString();
+    },
+  };
+  return self;
+};
 
-  [Symbol.toPrimitive]() {
-    return this.toString();
-  }
-}
+const isLazyString = (value) => !!(value && value[LAZY_BRAND]);
 
 const asLazyNode = (input) =>
-  input instanceof LazyString
+  isLazyString(input)
     ? input._root
-    : new LazyNode('text', input + '');
+    : createLazyNode('text', input + '');
 
 const makeStyle = (open, close) => ({ open, close, groupKey: close });
 const makeLazyFormatter = (open, close) => (input = '') => {
-  if (input instanceof LazyString) {
-    return new LazyString(new LazyNode('wrap', { style: makeStyle(open, close), child: input._root }));
+  if (isLazyString(input)) {
+    return createLazyString(createLazyNode('wrap', { style: makeStyle(open, close), child: input._root }));
   }
   const s = input + '';
   if (s.length === 0) return '';
@@ -376,7 +375,7 @@ const makeLazyFormatter = (open, close) => (input = '') => {
 
 function createAnsiAuroraLazy(enabled = isColorSupported) {
   if (!enabled) {
-    const noopLazy = (input) => new LazyString(asLazyNode(input));
+    const noopLazy = (input) => createLazyString(asLazyNode(input));
     return Object.freeze({
       isColorSupported: false,
       reset: noopLazy,

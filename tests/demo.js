@@ -1,78 +1,110 @@
-import ansiAurora from "../index.js";
-
-// console.log("=== ansi-aurora Demo ===\n");
-
-// console.log("Performance Test:");
-// console.log("ansi-aurora is designed to be the fastest ANSI color library available.\n");
-
-// console.log("Functionality Test:");
-// console.log("All color functions are working correctly (colors may not display in some terminals):\n");
-
-// // Test basic colors
-// console.log("Basic colors:");
-// console.log("  " + ansiAurora.red("red") + " " + ansiAurora.green("green") + " " + ansiAurora.blue("blue"));
-// console.log("  " + ansiAurora.yellow("yellow") + " " + ansiAurora.magenta("magenta") + " " + ansiAurora.cyan("cyan"));
-
-// console.log("\nModifiers:");
-// console.log("  " + ansiAurora.bold("bold") + " " + ansiAurora.underline("underline") + " " + ansiAurora.italic("italic"));
-
-// console.log("\nBackground colors:");
-// console.log("  " + ansiAurora.bgRed("red bg") + " " + ansiAurora.bgBlue("blue bg") + " " + ansiAurora.bgGreen("green bg"));
-
-// console.log("\nChaining (like chalk/kleur):");
-// console.log("  " + ansiAurora.red(ansiAurora.bold("bold red")) + " " + ansiAurora.cyan(ansiAurora.underline("underlined cyan")));
-
-// console.log(ansiAurora.yellow(`foo ${ansiAurora.red('red')} bar ${ansiAurora.cyan('cyan')} baz`));
-// console.log(ansiAurora.yellow('foo ' + ansiAurora.red('red') + ' bar ' + ansiAurora.cyan('cyan') + ' baz'));
-
-console.log(ansiAurora.red(`${ansiAurora.bold(`${ansiAurora.cyan(`${ansiAurora.yellow("yellow")}cyan`)}`)}red`));
+import aurora from "../index.js";
 
 
-// console.log(
-//   ansiAurora.yellow(
-//     `foo ${ansiAurora.red('rasddadasdadasdasdasdasdsaasdasdasdasdasdsadasdasdasdasdasdasdasdasdasdasded')} bar ${ansiAurora.cyan('cyan')} baz ` +
-//     `${ansiAurora.green('green')} and ${ansiAurora.magenta('magenta')} text ` +
-//     `with ${ansiAurora.blue('blue')} highlights and ${ansiAurora.white('white')} contrasts ` +
-//     `— plus numbers: ${ansiAurora.red(123456746546546546545646546546545646546545646546546890)} and symbols: ${ansiAurora.green('!@#$adadasdasdasdasdasdasasdasdasdasdasasdasdasd%^&*()')} ` +
-//     `\n` +
-//     `This is a multi-line test string containing various ${ansiAurora.cyan('nested')} ` +
-//     `${ansiAurora.yellow(`and ${ansiAurora.red('deadasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdasdep')} combinations`)} `
-//   )
-// );
+console.log("=== ansi-aurora Demo ===");
+console.log("This demo showcases the features of ansi-aurora, a high-performance ANSI color and style library.\n");
 
-// console.log('Must be correct: ' , ansiAurora.yellow(`foo yellow ${ansiAurora.red('red')} bar yellow ${ansiAurora.cyan('cyan')} baz yellow`));
+// === Environment Check ===
+console.log("Environment Check:");
+console.log(`- Color support: ${aurora.isColorSupported ? "Enabled" : "Disabled"}`);
+console.log("- If colors/styles don't display, your terminal may not support ANSI codes or colors are disabled (e.g., NO_COLOR env variable set).");
+console.log("- Try running in a modern terminal (e.g., Windows Terminal, iTerm2, or VS Code).");
+console.log("- To force colors, set FORCE_COLOR=1 or pass --color as a command-line argument.");
+console.log("- To disable colors, set NO_COLOR=1 or pass --no-color.\n");
 
-// console.log(
-//   ansiAurora.yellow(
-//     `foasdfasdfadsfasffdsfo ${
-//       ansiAurora.red(
-//         `reasfasdfadsfadsfdsfadsfdsd and ${
-//           ansiAurora.cyan(
-//             `cyasafasdfadsfasdfasdfn inside red and ${
-//               ansiAurora.green(
-//                 `greasfasdfadsfasdfsadfdsen inside cyan and ${
-//                   ansiAurora.magenta(
-//                     `magesdfadsfasfsafasfasdfnta inside green and ${
-//                       ansiAurora.blue(
-//                         `blasfasfadsfadsfsdfSue inside magenta and ${
-//                           ansiAurora.white('finally white')
-//                         }`
-//                       )
-//                     }`
-//                   )
-//                 }`
-//               )
-//             }`
-//           )
-//         }`
-//       )
-//     } end`
-//   )
-// );
+// === Basic Colors ===
+console.log("Basic Colors:");
+console.log("  Demonstrates standard foreground colors.");
+console.log(
+  `  ${aurora.red("red")} ${aurora.green("green")} ${aurora.blue("blue")} ` +
+  `${aurora.yellow("yellow")} ${aurora.magenta("magenta")} ${aurora.cyan("cyan")} ` +
+  `${aurora.white("white")} ${aurora.black("black")}`
+);
+console.log("Bright Colors:");
+console.log(
+  `  ${aurora.brightRed("brightRed")} ${aurora.brightGreen("brightGreen")} ${aurora.brightBlue("brightBlue")} ` +
+  `${aurora.brightYellow("brightYellow")} ${aurora.brightMagenta("brightMagenta")} ${aurora.brightCyan("brightCyan")} ` +
+  `${aurora.brightWhite("brightWhite")} ${aurora.brightBlack("brightBlack")}`
+);
 
-// console.log("\nBenchmark test pattern:");
-// const test = (c) =>
-//   c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
+// === Styles ===
+console.log("\nStyles:");
+console.log("  Demonstrates text modifiers (bold, italic, etc.).");
+console.log(
+  `  ${aurora.bold("bold")} ${aurora.dim("dim")} ${aurora.italic("italic")} ` +
+  `${aurora.underline("underline")} ${aurora.blink("blink")} ${aurora.reverse("reverse")} ` +
+  `${aurora.hidden("hidden")} ${aurora.strikethrough("strikethrough")}`
+);
 
-// console.log("  " + test(ansiAurora));
+// === Background Colors ===
+console.log("\nBackground Colors:");
+console.log("  Demonstrates standard and bright background colors.");
+console.log(
+  `  ${aurora.bgRed("red bg")} ${aurora.bgGreen("green bg")} ${aurora.bgBlue("blue bg")} ` +
+  `${aurora.bgYellow("yellow bg")} ${aurora.bgMagenta("magenta bg")} ${aurora.bgCyan("cyan bg")} ` +
+  `${aurora.bgWhite("white bg")} ${aurora.bgBlack("black bg")}`
+);
+console.log(
+  `  ${aurora.bgBrightRed("brightRed bg")} ${aurora.bgBrightGreen("brightGreen bg")} ` +
+  `${aurora.bgBrightYellow("brightYellow bg")} ${aurora.bgBrightMagenta("brightMagenta bg")} ${aurora.bgBrightCyan("brightCyan bg")} ` +
+  `${aurora.bgBrightWhite("brightWhite bg")} ${aurora.bgBrightBlack("brightBlack bg")}`
+);
 
+// === Chaining and Nesting ===
+console.log("\nChaining and Nesting:");
+console.log("  Demonstrates combining styles and colors, including nested formatting.");
+console.log(
+  `  ${aurora.red(aurora.bold("bold red"))} ${aurora.cyan(aurora.underline("underlined cyan"))} ` +
+  `${aurora.bgGreen(aurora.white("white on green"))}`
+);
+console.log(
+  `  Nested: ${aurora.yellow(
+    `foo ${aurora.red("red")} bar ${aurora.cyan(aurora.bold("bold cyan"))} baz`
+  )}`
+);
+
+// TODO: this is not working properly, there is no RED or Cyan in the output
+console.log(
+  `  Deep nesting: ${aurora.red(
+    aurora.bold(
+      aurora.cyan(
+        aurora.yellow(
+          aurora.underline("underlined yellow in bold")
+        )
+      )
+    )
+  )}`
+);
+
+
+// === Complex String with Interpolation ===
+console.log("\nComplex String with Interpolation:");
+console.log("  Tests string interpolation and long nested strings.");
+console.log(
+  aurora.yellow(
+    `This is a complex string with ${aurora.red("red")} text, ` +
+    `${aurora.cyan("cyan")} highlights, and ` +
+    // TODO: white text on green background is not working properly
+    `${aurora.bgGreen(aurora.white("white text on green"))} background. ` +
+    `It includes numbers: ${aurora.blue(1234567890)}, ` +
+    `symbols: ${aurora.green("!@#$%^&*()")}, ` +
+    `and multi-line content:\n` +
+    `${aurora.bold(
+      `Line 1: ${aurora.cyan("nested cyan")}\n` +
+      `Line 2: ${aurora.red(aurora.underline("underlined red"))}`
+    )}`
+  )
+);
+
+// === Edge Cases ===
+console.log("\nEdge Cases:");
+console.log("  Tests empty strings, non-strings, and special cases.");
+console.log(`  Empty string: "${aurora.red("")}" (should be empty)`);
+console.log(`  Non-string input: ${aurora.blue(42)} (converts to string)`);
+console.log(`  Null input: ${aurora.green(null)} (converts to empty string)`);
+console.log(`  Undefined input: ${aurora.yellow(undefined)} (converts to empty string)`);
+
+// === End of Demo ===
+console.log("\n=== End of Demo ===");
+console.log("If colors/styles displayed correctly, ansi-aurora is working in your environment!");
+console.log("For issues, check your terminal's ANSI support or environment variables (NO_COLOR, FORCE_COLOR).");
