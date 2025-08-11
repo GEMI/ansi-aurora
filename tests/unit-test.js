@@ -76,166 +76,50 @@ class TestRunner {
   }
 }
 
-// ============================================================================
-// BASIC COLOR TESTS - EXPLICIT
-// ============================================================================
-
-class BasicColorTests {
-  static run(runner) {
-    console.log("\n🎯 Testing Basic Colors:")
-    
-    this.testRedColor(runner)
-    this.testGreenColor(runner)
-    this.testBlueColor(runner)
-    this.testYellowColor(runner)
-    this.testMagentaColor(runner)
-    this.testCyanColor(runner)
-    this.testBlackColor(runner)
-    this.testWhiteColor(runner)
-  }
-
-  static testRedColor(runner) {
-    const result = c.red("This is red text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.red), 
-      true, 
-      "red() contains red ANSI code"
-    )
-  }
-
-  static testGreenColor(runner) {
-    const result = c.green("This is green text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.green), 
-      true, 
-      "green() contains green ANSI code"
-    )
-  }
-
-  static testBlueColor(runner) {
-    const result = c.blue("This is blue text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.blue), 
-      true, 
-      "blue() contains blue ANSI code"
-    )
-  }
-
-  static testYellowColor(runner) {
-    const result = c.yellow("This is yellow text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.yellow), 
-      true, 
-      "yellow() contains yellow ANSI code"
-    )
-  }
-
-  static testMagentaColor(runner) {
-    const result = c.magenta("This is magenta text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.magenta), 
-      true, 
-      "magenta() contains magenta ANSI code"
-    )
-  }
-
-  static testCyanColor(runner) {
-    const result = c.cyan("This is cyan text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.cyan), 
-      true, 
-      "cyan() contains cyan ANSI code"
-    )
-  }
-
-  static testBlackColor(runner) {
-    const result = c.black("This is black text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.black), 
-      true, 
-      "black() contains black ANSI code"
-    )
-  }
-
-  static testWhiteColor(runner) {
-    const result = c.white("This is white text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.white), 
-      true, 
-      "white() contains white ANSI code"
-    )
-  }
-}
-
-// ============================================================================
-// MODIFIER TESTS - EXPLICIT
-// ============================================================================
-
 class ModifierTests {
   static run(runner) {
     console.log("\n✨ Testing Modifiers:")
     
     this.testBoldModifier(runner)
-    this.testUnderlineModifier(runner)
-    this.testItalicModifier(runner)
   }
 
   static testBoldModifier(runner) {
     const result = c.bold("This is bold text")
     runner.assertEqual(
-      result.includes(ANSI_CODES.bold), 
-      true, 
-      "bold() contains bold ANSI code"
-    )
-  }
-
-  static testUnderlineModifier(runner) {
-    const result = c.underline("This is underlined text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.underline), 
-      true, 
-      "underline() contains underline ANSI code"
-    )
-  }
-
-  static testItalicModifier(runner) {
-    const result = c.italic("This is italic text")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.italic), 
-      true, 
-      "italic() contains italic ANSI code"
+      result, 
+      `${ANSI_CODES.bold}This is bold text${ANSI_CODES.resetBold}`,
+      "bold() wraps text in bold ANSI codes"
     )
   }
 }
 
-// ============================================================================
-// BACKGROUND COLOR TESTS - EXPLICIT
-// ============================================================================
-
-class BackgroundColorTests {
+class ColorTests {
   static run(runner) {
-    console.log("\n🎨 Testing Background Colors:")
-    
-    this.testBgRedColor(runner)
-    this.testBgBlueColor(runner)
-  }
+    console.log("\n🎨 Testing Colors:")
 
-  static testBgRedColor(runner) {
-    const result = c.bgRed("This has red background")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.bgRed), 
-      true, 
-      "bgRed() contains red background ANSI code"
-    )
-  }
-
-  static testBgBlueColor(runner) {
-    const result = c.bgBlue("This has blue background")
-    runner.assertEqual(
-      result.includes(ANSI_CODES.bgBlue), 
-      true, 
-      "bgBlue() contains blue background ANSI code"
-    )
+    runner.assertEqual(c.bgBlack('string'), '\u001b[40mstring\u001b[49m', 'Should apply black background');
+    runner.assertEqual(c.bgBlue('string'), '\u001b[44mstring\u001b[49m', 'Should apply blue background');
+    runner.assertEqual(c.bgCyan('string'), '\u001b[46mstring\u001b[49m', 'Should apply cyan background');
+    runner.assertEqual(c.bgGreen('string'), '\u001b[42mstring\u001b[49m', 'Should apply green background');
+    runner.assertEqual(c.bgMagenta('string'), '\u001b[45mstring\u001b[49m', 'Should apply magenta background');
+    runner.assertEqual(c.bgRed('string'), '\u001b[41mstring\u001b[49m', 'Should apply red background');
+    runner.assertEqual(c.bgWhite('string'), '\u001b[47mstring\u001b[49m', 'Should apply white background');
+    runner.assertEqual(c.bgYellow('string'), '\u001b[43mstring\u001b[49m', 'Should apply yellow background');
+    runner.assertEqual(c.black('string'), '\u001b[30mstring\u001b[39m', 'Should apply black color');
+    runner.assertEqual(c.blue('string'), '\u001b[34mstring\u001b[39m', 'Should apply blue color');
+    runner.assertEqual(c.bold('string'), '\u001b[1mstring\u001b[22m', 'Should apply bold style');
+    runner.assertEqual(c.cyan('string'), '\u001b[36mstring\u001b[39m', 'Should apply cyan color');
+    runner.assertEqual(c.dim('string'), '\u001b[2mstring\u001b[22m', 'Should apply dim style');
+    runner.assertEqual(c.green('string'), '\u001b[32mstring\u001b[39m', 'Should apply green color');
+    runner.assertEqual(c.hidden('string'), '\u001b[8mstring\u001b[28m', 'Should apply hidden style');
+    runner.assertEqual(c.italic('string'), '\u001b[3mstring\u001b[23m', 'Should apply italic style');
+    runner.assertEqual(c.magenta('string'), '\u001b[35mstring\u001b[39m', 'Should apply magenta color');
+    runner.assertEqual(c.red('string'), '\u001b[31mstring\u001b[39m', 'Should apply red color');
+    runner.assertEqual(c.reset('string'), '\u001b[0mstring\u001b[0m', 'Should apply reset style');
+    runner.assertEqual(c.strikethrough('string'), '\u001b[9mstring\u001b[29m', 'Should apply strikethrough style');
+    runner.assertEqual(c.underline('string'), '\u001b[4mstring\u001b[24m', 'Should apply underline style');
+    runner.assertEqual(c.white('string'), '\u001b[37mstring\u001b[39m', 'Should apply white color');
+    runner.assertEqual(c.yellow('string'), '\u001b[33mstring\u001b[39m', 'Should apply yellow color');
   }
 }
 
@@ -247,35 +131,28 @@ class ChainingTests {
   static run(runner) {
     console.log("\n🔗 Testing Chaining:")
     
-    this.testBoldRedChaining(runner)
-    this.testUnderlineCyanChaining(runner)
-  }
+    runner.assertEqual(c.black(c.bold('string')), '\u001b[30m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply black color with bold');
+    runner.assertEqual(c.red(c.bold("Bold red text")), '\u001b[31m\u001b[1mBold red text\u001b[22m\u001b[39m', 'Should apply red color with bold');
 
-  static testBoldRedChaining(runner) {
-    const boldRedText = c.red(c.bold("Bold red text"))
-    runner.assertEqual(
-      boldRedText.includes(ANSI_CODES.red) && boldRedText.includes(ANSI_CODES.bold), 
-      true, 
-      "chaining red(bold()) works correctly"
-    )
-  }
-  
-  static testBoldRedChaining(runner) {
-    const yellowWords = c.yellow(`foo ${c.red('red')} bar ${c.cyan('cyan')} baz`)
-    runner.assertEqual(
-      yellowWords,
-      '\u001b[33mfoo \u001b[31mred\u001b[39m\u001b[33m bar \u001b[36mcyan\u001b[39m\u001b[33m baz\u001b[39m',
-      "chaining yellow(red(), cyan()) works correctly"
-    )
-  }
+    runner.assertEqual(c.black(c.bold('string')), '\u001b[30m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply black color with bold');
+    runner.assertEqual(c.blue(c.bold('string')), '\u001b[34m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply blue color with bold');
+    runner.assertEqual(c.cyan(c.bold('string')), '\u001b[36m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply cyan color with bold');
+    runner.assertEqual(c.dim(c.bold('string')), '\u001b[2m\u001b[1mstring\u001b[22m\u001b[2m\u001b[22m', 'Should apply dim color with bold');
+    runner.assertEqual(c.green(c.bold('string')), '\u001b[32m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply green color with bold');
+    runner.assertEqual(c.magenta(c.bold('string')), '\u001b[35m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply magenta color with bold');
+    runner.assertEqual(c.red(c.bold('string')), '\u001b[31m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply red color with bold');
+    runner.assertEqual(c.white(c.bold('string')), '\u001b[37m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply white color with bold');
+    runner.assertEqual(c.yellow(c.bold('string')), '\u001b[33m\u001b[1mstring\u001b[22m\u001b[39m', 'Should apply yellow color with bold');
 
-  static testUnderlineCyanChaining(runner) {
-    const underlinedCyanText = c.cyan(c.underline("Underlined cyan text"))
-    runner.assertEqual(
-      underlinedCyanText.includes(ANSI_CODES.cyan) && underlinedCyanText.includes(ANSI_CODES.underline), 
-      true, 
-      "chaining cyan(underline()) works correctly"
-    )
+    runner.assertEqual(c.bold(c.black('string')), '\u001b[1m\u001b[30mstring\u001b[39m\u001b[22m', 'Should apply bold with black color');
+    runner.assertEqual(c.bold(c.blue('string')), '\u001b[1m\u001b[34mstring\u001b[39m\u001b[22m', 'Should apply bold with blue color');
+    runner.assertEqual(c.bold(c.cyan('string')), '\u001b[1m\u001b[36mstring\u001b[39m\u001b[22m', 'Should apply bold with cyan color');
+    runner.assertEqual(c.bold(c.dim('string')), '\u001b[1m\u001b[2mstring\u001b[22m\u001b[1m\u001b[22m', 'Should apply bold with dim color');
+    runner.assertEqual(c.bold(c.green('string')), '\u001b[1m\u001b[32mstring\u001b[39m\u001b[22m', 'Should apply bold with green color');
+    runner.assertEqual(c.bold(c.magenta('string')), '\u001b[1m\u001b[35mstring\u001b[39m\u001b[22m', 'Should apply bold with magenta color');
+    runner.assertEqual(c.bold(c.red('string')), '\u001b[1m\u001b[31mstring\u001b[39m\u001b[22m', 'Should apply bold with red color');
+    runner.assertEqual(c.bold(c.white('string')), '\u001b[1m\u001b[37mstring\u001b[39m\u001b[22m', 'Should apply bold with white color');
+    runner.assertEqual(c.bold(c.yellow('string')), '\u001b[1m\u001b[33mstring\u001b[39m\u001b[22m', 'Should apply bold with yellow color');
   }
 }
 
@@ -289,7 +166,12 @@ class NestingTests {
     
     this.testNestedTemplateStructure(runner)
     this.testProperBoldRedNesting(runner)
-    this.testBackgroundForegroundNesting(runner)
+
+    runner.assertEqual(c.red(c.blue(c.bold('Blue Bold'))), '\u001b[31m\u001b[34m\u001b[1mBlue Bold\u001b[22m\u001b[31m\u001b[39m', 'should close nested styles in reverse order of how they were opened');
+    runner.assertEqual(c.red(c.bold('Red Bold')), '\u001b[31m\u001b[1mRed Bold\u001b[22m\u001b[39m', 'should apply red and bold styles in nesting');
+    runner.assertEqual(c.red(`R${c.green(`G${c.blue('B')}G`)}R`), '\u001b[31mR\u001b[32mG\u001b[34mB\u001b[32mG\u001b[31mR\u001b[39m', 'should apply red, green, and blue styles in nesting');
+    runner.assertEqual(c.bgRed('foo\nbar') + 'baz qux', '\u001b[41mfoo\nbar\u001b[49mbaz qux', 'should apply background red color');
+
   }
 
   static testNestedTemplateStructure(runner) {
@@ -297,27 +179,9 @@ class NestingTests {
     console.log("Nested template result:", JSON.stringify(nestedTemplate))
     
     runner.assertEqual(
-      nestedTemplate.startsWith(ANSI_CODES.yellow), 
-      true, 
+      nestedTemplate, 
+      `\u001b[33mfoo \u001b[1m\u001b[31mred\u001b[33m\u001b[22m bar \u001b[36mcyan\u001b[33m baz\u001b[39m`,
       "nested template starts with yellow"
-    )
-    
-    runner.assertEqual(
-      nestedTemplate.includes(ANSI_CODES.red), 
-      true, 
-      "nested template contains red color"
-    )
-    
-    runner.assertEqual(
-      nestedTemplate.includes(ANSI_CODES.bold), 
-      true, 
-      "nested template contains bold"
-    )
-    
-    runner.assertEqual(
-      nestedTemplate.includes(ANSI_CODES.cyan), 
-      true, 
-      "nested template contains cyan"
     )
   }
 
@@ -329,15 +193,6 @@ class NestingTests {
       expectedPattern.test(boldRed),
       true,
       "proper nesting: bold(red()) preserves bold after color reset"
-    )
-  }
-
-  static testBackgroundForegroundNesting(runner) {
-    const bgRedCyan = c.bgRed(c.cyan("text"))
-    runner.assertEqual(
-      bgRedCyan.includes(ANSI_CODES.resetColor) && bgRedCyan.includes(ANSI_CODES.resetBackground),
-      true,
-      "proper nesting: bgRed(cyan()) uses separate resets"
     )
   }
 }
@@ -607,10 +462,8 @@ function runAllTests() {
   
   const runner = new TestRunner()
   
-  // Execute all test suites
-  BasicColorTests.run(runner)
   ModifierTests.run(runner)
-  BackgroundColorTests.run(runner)
+  ColorTests.run(runner)
   ChainingTests.run(runner)
   NestingTests.run(runner)
   AnsiFormattingTests.run(runner)
