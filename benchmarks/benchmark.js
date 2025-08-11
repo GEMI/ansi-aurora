@@ -12,11 +12,12 @@ import * as nanocolors from "nanocolors";
 
 const longString = "lorem ipsum ".repeat(1000); // ~12KB
 const manyClosers = "\x1b[39m".repeat(100) + "text"; // Many close codes
+
 const deeplyNested = (c) =>
   c.yellow(
     `foasdf${"x".repeat(1000)}${c.red(
-      `reasf${"y".repeat(1000)}${c.cyan(
-        `cyas${"z".repeat(1000)}${c.green(
+      `rea asdf asdf asf asfs daf sf${"y".repeat(1000)}${c.cyan(
+        `cyas asdfas sdf asdf ${"zasdasdasdas".repeat(1000)}${c.green(
           `greas${"w".repeat(1000)}${c.magenta(
             `mages${"v".repeat(1000)}${c.blue(
               `blas${"u".repeat(1000)}${c.white(
@@ -38,10 +39,10 @@ const edgeCases = [
 
 // Test functions
 const simpleTest = (c) =>
-  c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
+  c.red(`this is a very long sample string with no replacements ${c.bold(`${c.cyan(`${c.yellow(longString)} cyan sdasfsafasfsadfadsfadsfdsaf asf asf asdf adsf adsf adsf asfcolor test`)}`)} red color test`);
 
 const manyClosersTest = (c) =>
-  c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
+  c.red(c.bold(c.cyan(manyClosers)));
 
 const edgeCaseTest = (c) =>
   edgeCases.map((input) => c.red(c.bold(c.cyan(input))));
