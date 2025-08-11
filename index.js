@@ -302,6 +302,14 @@ class LazyString {
   }
 
   toString() {
+    // Single wrap fast-path: open + text + close
+    if (this._root.type === 'wrap') {
+      const child = this._root.value.child;
+      if (child.type === 'text') {
+        const style = this._root.value.style;
+        return style.open + child.value + style.close;
+      }
+    }
     // Iterative DFS with style stack to restore affected outers on close
     const parts = [];
     const renderStack = [this._root, 0]; // node, state: 0 enter, 1 exit
@@ -356,8 +364,15 @@ const asLazyNode = (input) =>
     : new LazyNode('text', input + '');
 
 const makeStyle = (open, close) => ({ open, close, groupKey: close });
-const makeLazyFormatter = (open, close) => (input = '') =>
-  new LazyString(new LazyNode('wrap', { style: makeStyle(open, close), child: asLazyNode(input) }));
+const makeLazyFormatter = (open, close) => (input = '') => {
+  if (input instanceof LazyString) {
+    return new LazyString(new LazyNode('wrap', { style: makeStyle(open, close), child: input._root }));
+  }
+  const s = input + '';
+  if (s.length === 0) return '';
+  // Direct eager form for primitive/text input keeps trivial cases fast
+  return open + s + close;
+};
 
 function createAnsiAuroraLazy(enabled = isColorSupported) {
   if (!enabled) {

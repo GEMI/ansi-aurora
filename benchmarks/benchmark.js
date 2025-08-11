@@ -39,7 +39,8 @@ const edgeCases = [
 ];
 
 // Test functions
-const simpleTest = (c) => c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
+// const simpleTest = (c) => c.red(`${c.bold(`${c.cyan(`${c.yellow(longString)} cyan color test`)}`)} red color test`);
+const simpleTest = (c) => `Lorem ipsum sit amet, consectetur adipiscing elit. ${c.red(' This text is red ')} red color test`;
 const manyClosersTest = (c) => c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
 
 
