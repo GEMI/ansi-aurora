@@ -129,6 +129,20 @@ class CompatibilityTests {
     if (sc) {
       runner.assertEqual(typeof sc.level === 'number', true, 'supportsColor has level');
     }
+
+    // Stream-aware instances
+    if (c.aurora && c.auroraStderr) {
+      runner.assertEqual(typeof c.aurora, 'function', 'aurora (stdout) is callable');
+      runner.assertEqual(typeof c.auroraStderr, 'function', 'auroraStderr is callable');
+      // They can differ in level if stdout is piped and stderr is TTY; we only check that level is a number
+      runner.assertEqual(typeof c.aurora.level === 'number', true, 'aurora has level');
+      runner.assertEqual(typeof c.auroraStderr.level === 'number', true, 'auroraStderr has level');
+      // Basic usage
+      const out = c.aurora.red('x');
+      const err = c.auroraStderr.red('y');
+      runner.assertEqual(typeof out, 'string', 'aurora.red returns string');
+      runner.assertEqual(typeof err, 'string', 'auroraStderr.red returns string');
+    }
   }
 }
 

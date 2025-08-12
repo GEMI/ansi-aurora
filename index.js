@@ -151,6 +151,32 @@ function detectColorLevel() {
 
 const DEFAULT_COLOR_LEVEL = detectColorLevel();
 
+function detectColorLevelForStream(stream) {
+  const force = env.FORCE_COLOR;
+  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
+  if (typeof force !== 'undefined') {
+    if (force === '' || force === 'true') return 1;
+    const n = Number(force);
+    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
+  }
+  // Prefer Node stream getColorDepth if available
+  try {
+    const depth = typeof stream?.getColorDepth === 'function' ? stream.getColorDepth() : undefined;
+    if (typeof depth === 'number') {
+      if (depth >= 24) return 3;
+      if (depth >= 8) return 2;
+      if (depth >= 1) return 1;
+      return 0;
+    }
+  } catch {}
+  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
+  const term = env.TERM || '';
+  if (/256(color)?/i.test(term)) return 2;
+  if (p.platform === 'win32') return 1;
+  if (stream && stream.isTTY) return 1;
+  return 0;
+}
+
 function parseHexColor(hex) {
   if (typeof hex !== 'string') return null;
   let s = hex.trim();
@@ -730,7 +756,7 @@ export const bgAnsi = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgAnsi')?.ge
 export function createAurora(options = {}) {
   const context = {
     _aaStyles: [],
-    _aaLevel: typeof options.level === 'number' ? options.level : DEFAULT_COLOR_LEVEL,
+    _aaLevel: typeof options.level === 'number' ? options.level : (options.stream ? detectColorLevelForStream(options.stream) : DEFAULT_COLOR_LEVEL),
     _aaPerLineReopen: !!options.perLineReopen,
     _aaJoinArgs: options.joinArgs !== false,
   };
@@ -771,6 +797,10 @@ export function createAurora(options = {}) {
   });
   return root;
 }
+
+// Stream-aware singletons akin to chalk/chalkStderr
+export const aurora = createAurora({ stream: (p.stdout || process.stdout) });
+export const auroraStderr = createAurora({ stream: (p.stderr || process.stderr) });
 
 // =============== LAZY BUILDER (opt-in, zero-scan rendering) ===============
 
