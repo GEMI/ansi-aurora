@@ -131,6 +131,91 @@ const ANSI_CODES = {
 const createFormatter = (open, close, replace) => 
   (input) => formatter(input, open, close, replace);
 
+// Chainable fluent API (getter-based), minimal overhead
+const STYLE_META = {
+  // Modifiers
+  reset:           { open: ANSI_CODES.RESET,           close: ANSI_CODES.RESET,           replace: ANSI_CODES.RESET },
+  bold:            { open: ANSI_CODES.BOLD_OPEN,       close: ANSI_CODES.BOLD_CLOSE,      replace: ANSI_CODES.BOLD_REPLACE },
+  dim:             { open: ANSI_CODES.DIM_OPEN,        close: ANSI_CODES.DIM_CLOSE,       replace: ANSI_CODES.DIM_REPLACE },
+  italic:          { open: ANSI_CODES.ITALIC_OPEN,     close: ANSI_CODES.ITALIC_CLOSE,    replace: ANSI_CODES.ITALIC_OPEN },
+  underline:       { open: ANSI_CODES.UNDERLINE_OPEN,  close: ANSI_CODES.UNDERLINE_CLOSE, replace: ANSI_CODES.UNDERLINE_OPEN },
+  blink:           { open: ANSI_CODES.BLINK_OPEN,      close: ANSI_CODES.BLINK_CLOSE,     replace: ANSI_CODES.BLINK_OPEN },
+  reverse:         { open: ANSI_CODES.REVERSE_OPEN,    close: ANSI_CODES.REVERSE_CLOSE,   replace: ANSI_CODES.REVERSE_OPEN },
+  hidden:          { open: ANSI_CODES.HIDDEN_OPEN,     close: ANSI_CODES.HIDDEN_CLOSE,    replace: ANSI_CODES.HIDDEN_OPEN },
+  strikethrough:   { open: ANSI_CODES.STRIKETHROUGH_OPEN, close: ANSI_CODES.STRIKETHROUGH_CLOSE, replace: ANSI_CODES.STRIKETHROUGH_OPEN },
+  // Foreground colors
+  black:           { open: ANSI_CODES.BLACK,           close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BLACK },
+  red:             { open: ANSI_CODES.RED,             close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.RED },
+  green:           { open: ANSI_CODES.GREEN,           close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.GREEN },
+  yellow:          { open: ANSI_CODES.YELLOW,          close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.YELLOW },
+  blue:            { open: ANSI_CODES.BLUE,            close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BLUE },
+  magenta:         { open: ANSI_CODES.MAGENTA,         close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.MAGENTA },
+  cyan:            { open: ANSI_CODES.CYAN,            close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.CYAN },
+  white:           { open: ANSI_CODES.WHITE,           close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.WHITE },
+  brightBlack:     { open: ANSI_CODES.BRIGHT_BLACK,    close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_BLACK },
+  brightRed:       { open: ANSI_CODES.BRIGHT_RED,      close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_RED },
+  brightGreen:     { open: ANSI_CODES.BRIGHT_GREEN,    close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_GREEN },
+  brightYellow:    { open: ANSI_CODES.BRIGHT_YELLOW,   close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_YELLOW },
+  brightBlue:      { open: ANSI_CODES.BRIGHT_BLUE,     close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_BLUE },
+  brightMagenta:   { open: ANSI_CODES.BRIGHT_MAGENTA,  close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_MAGENTA },
+  brightCyan:      { open: ANSI_CODES.BRIGHT_CYAN,     close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_CYAN },
+  brightWhite:     { open: ANSI_CODES.BRIGHT_WHITE,    close: ANSI_CODES.FG_RESET,        replace: ANSI_CODES.BRIGHT_WHITE },
+  // Background colors
+  bgBlack:         { open: ANSI_CODES.BG_BLACK,        close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BLACK },
+  bgRed:           { open: ANSI_CODES.BG_RED,          close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_RED },
+  bgGreen:         { open: ANSI_CODES.BG_GREEN,        close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_GREEN },
+  bgYellow:        { open: ANSI_CODES.BG_YELLOW,       close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_YELLOW },
+  bgBlue:          { open: ANSI_CODES.BG_BLUE,         close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BLUE },
+  bgMagenta:       { open: ANSI_CODES.BG_MAGENTA,      close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_MAGENTA },
+  bgCyan:          { open: ANSI_CODES.BG_CYAN,         close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_CYAN },
+  bgWhite:         { open: ANSI_CODES.BG_WHITE,        close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_WHITE },
+  // Bright background colors
+  bgBrightBlack:   { open: ANSI_CODES.BG_BRIGHT_BLACK, close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_BLACK },
+  bgBrightRed:     { open: ANSI_CODES.BG_BRIGHT_RED,   close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_RED },
+  bgBrightGreen:   { open: ANSI_CODES.BG_BRIGHT_GREEN, close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_GREEN },
+  bgBrightYellow:  { open: ANSI_CODES.BG_BRIGHT_YELLOW,close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_YELLOW },
+  bgBlueBright:    { open: ANSI_CODES.BG_BRIGHT_BLUE,  close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_BLUE },
+  bgBrightMagenta: { open: ANSI_CODES.BG_BRIGHT_MAGENTA, close: ANSI_CODES.BG_RESET,      replace: ANSI_CODES.BG_BRIGHT_MAGENTA },
+  bgBrightCyan:    { open: ANSI_CODES.BG_BRIGHT_CYAN,  close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_CYAN },
+  bgBrightWhite:   { open: ANSI_CODES.BG_BRIGHT_WHITE, close: ANSI_CODES.BG_RESET,        replace: ANSI_CODES.BG_BRIGHT_WHITE },
+};
+
+const CHAIN_PROTO = {};
+
+function makeChainFrom(styleKeys) {
+  const metas = styleKeys.map((k) => STYLE_META[k]);
+  const openCombined = metas.map((m) => m.open).join('');
+  const closeCombined = metas.slice().reverse().map((m) => m.close).join('');
+  const replacers = metas.map((m) => [m.close, m.replace || m.open]);
+
+  function chainFormatter(input) {
+    const strInput = input + '';
+    if (strInput.length === 0) return '';
+    let body = strInput;
+    // Preserve outer styles across inner resets for all involved groups
+    for (let i = 0; i < replacers.length; i++) {
+      const [close, repl] = replacers[i];
+      const first = body.indexOf(close);
+      if (first !== -1) body = replaceClose(body, close, repl, first);
+    }
+    return openCombined + body + closeCombined;
+  }
+
+  Object.defineProperty(chainFormatter, '_aaStyles', { value: styleKeys, enumerable: false });
+  return Object.setPrototypeOf(chainFormatter, CHAIN_PROTO);
+}
+
+for (const key of Object.keys(STYLE_META)) {
+  Object.defineProperty(CHAIN_PROTO, key, {
+    enumerable: false,
+    configurable: false,
+    get: function () {
+      const base = this && this._aaStyles ? this._aaStyles : [];
+      return makeChainFrom(base.concat(key));
+    },
+  });
+}
+
 function createAnsiAurora(enabled = isColorSupported) {
   if (!enabled) {
     // Return frozen object with noops for better V8 optimization
@@ -184,56 +269,56 @@ function createAnsiAurora(enabled = isColorSupported) {
   return Object.freeze({
     isColorSupported: enabled,
     
-    // Style formatters
-    reset: createFormatter(ANSI_CODES.RESET, ANSI_CODES.RESET),
-    bold: createFormatter(ANSI_CODES.BOLD_OPEN, ANSI_CODES.BOLD_CLOSE, ANSI_CODES.BOLD_REPLACE),
-    dim: createFormatter(ANSI_CODES.DIM_OPEN, ANSI_CODES.DIM_CLOSE, ANSI_CODES.DIM_REPLACE),
-    italic: createFormatter(ANSI_CODES.ITALIC_OPEN, ANSI_CODES.ITALIC_CLOSE),
-    underline: createFormatter(ANSI_CODES.UNDERLINE_OPEN, ANSI_CODES.UNDERLINE_CLOSE),
-    blink: createFormatter(ANSI_CODES.BLINK_OPEN, ANSI_CODES.BLINK_CLOSE),
-    reverse: createFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
-    hidden: createFormatter(ANSI_CODES.HIDDEN_OPEN, ANSI_CODES.HIDDEN_CLOSE),
-    strikethrough: createFormatter(ANSI_CODES.STRIKETHROUGH_OPEN, ANSI_CODES.STRIKETHROUGH_CLOSE),
+    // Style formatters (now chainable)
+    reset: makeChainFrom(['reset']),
+    bold: makeChainFrom(['bold']),
+    dim: makeChainFrom(['dim']),
+    italic: makeChainFrom(['italic']),
+    underline: makeChainFrom(['underline']),
+    blink: makeChainFrom(['blink']),
+    reverse: makeChainFrom(['reverse']),
+    hidden: makeChainFrom(['hidden']),
+    strikethrough: makeChainFrom(['strikethrough']),
     
-    // Foreground colors
-    black: createFormatter(ANSI_CODES.BLACK, ANSI_CODES.FG_RESET),
-    red: createFormatter(ANSI_CODES.RED, ANSI_CODES.FG_RESET),
-    green: createFormatter(ANSI_CODES.GREEN, ANSI_CODES.FG_RESET),
-    yellow: createFormatter(ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET),
-    blue: createFormatter(ANSI_CODES.BLUE, ANSI_CODES.FG_RESET),
-    magenta: createFormatter(ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET),
-    cyan: createFormatter(ANSI_CODES.CYAN, ANSI_CODES.FG_RESET),
-    white: createFormatter(ANSI_CODES.WHITE, ANSI_CODES.FG_RESET),
+    // Foreground colors (chainable)
+    black: makeChainFrom(['black']),
+    red: makeChainFrom(['red']),
+    green: makeChainFrom(['green']),
+    yellow: makeChainFrom(['yellow']),
+    blue: makeChainFrom(['blue']),
+    magenta: makeChainFrom(['magenta']),
+    cyan: makeChainFrom(['cyan']),
+    white: makeChainFrom(['white']),
     
-    // Bright foreground colors
-    brightBlack: createFormatter(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
-    brightRed: createFormatter(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
-    brightGreen: createFormatter(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
-    brightYellow: createFormatter(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
-    brightBlue: createFormatter(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
-    brightMagenta: createFormatter(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
-    brightCyan: createFormatter(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
-    brightWhite: createFormatter(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
+    // Bright foreground colors (chainable)
+    brightBlack: makeChainFrom(['brightBlack']),
+    brightRed: makeChainFrom(['brightRed']),
+    brightGreen: makeChainFrom(['brightGreen']),
+    brightYellow: makeChainFrom(['brightYellow']),
+    brightBlue: makeChainFrom(['brightBlue']),
+    brightMagenta: makeChainFrom(['brightMagenta']),
+    brightCyan: makeChainFrom(['brightCyan']),
+    brightWhite: makeChainFrom(['brightWhite']),
     
-    // Background colors
-    bgBlack: createFormatter(ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET),
-    bgRed: createFormatter(ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET),
-    bgGreen: createFormatter(ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET),
-    bgYellow: createFormatter(ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET),
-    bgBlue: createFormatter(ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET),
-    bgMagenta: createFormatter(ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET),
-    bgCyan: createFormatter(ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET),
-    bgWhite: createFormatter(ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET),
+    // Background colors (chainable)
+    bgBlack: makeChainFrom(['bgBlack']),
+    bgRed: makeChainFrom(['bgRed']),
+    bgGreen: makeChainFrom(['bgGreen']),
+    bgYellow: makeChainFrom(['bgYellow']),
+    bgBlue: makeChainFrom(['bgBlue']),
+    bgMagenta: makeChainFrom(['bgMagenta']),
+    bgCyan: makeChainFrom(['bgCyan']),
+    bgWhite: makeChainFrom(['bgWhite']),
     
-    // Bright background colors
-    bgBrightBlack: createFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
-    bgBrightRed: createFormatter(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
-    bgBrightGreen: createFormatter(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
-    bgBrightYellow: createFormatter(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
-    bgBlueBright: createFormatter(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET),
-    bgBrightMagenta: createFormatter(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
-    bgBrightCyan: createFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
-    bgBrightWhite: createFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+    // Bright background colors (chainable)
+    bgBrightBlack: makeChainFrom(['bgBrightBlack']),
+    bgBrightRed: makeChainFrom(['bgBrightRed']),
+    bgBrightGreen: makeChainFrom(['bgBrightGreen']),
+    bgBrightYellow: makeChainFrom(['bgBrightYellow']),
+    bgBlueBright: makeChainFrom(['bgBlueBright']),
+    bgBrightMagenta: makeChainFrom(['bgBrightMagenta']),
+    bgBrightCyan: makeChainFrom(['bgBrightCyan']),
+    bgBrightWhite: makeChainFrom(['bgBrightWhite']),
   });
 }
 
