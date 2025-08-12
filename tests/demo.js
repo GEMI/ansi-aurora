@@ -92,7 +92,7 @@ console.log(
     `and multi-line content:\n` +
     `${aurora.bold(
       `Line 1: ${aurora.cyan("nested cyan")}\n` +
-      `Line 2: ${aurora.red(aurora.underline("underlined red"))}`
+      `Line 2: ${aurora.red.underline("underlined red")}`
     )}`
   )
 );

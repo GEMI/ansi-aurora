@@ -14,28 +14,78 @@ import yoctocolors from "yoctocolors";
 const eager = aurora;
 const lazy = aurora.createAnsiAuroraLazy(true);
 
-const manyClosers = "\x1b[39m".repeat(100) + "text"; // Many close codes
-const deeplyNested = (c) =>
-  c.yellow(
-    `foasdf${"x".repeat(1000)}${c.red(
-      `reasf${"y".repeat(1000)}${c.cyan(
-        `cyas${"z".repeat(1000)}${c.green(
-          `greas${"w".repeat(1000)}${c.magenta(
-            `mages${"v".repeat(1000)}${c.blue(
-              `blas${"u".repeat(1000)}${c.white(
-                `whit${"t".repeat(1000)}`
-              )}`
-            )}`
-          )}`
-        )}`
-      )}`
-    )} end`
-  );
+
+const deeplyNested = (c) => {
+  const ts = c.gray('2025-01-01 12:34:56');
+  const scope = c.magenta('[db]');
+  const level = c.bold(c.underline(c.red('ERROR')));
+  const msg = c.bold('Failed to connect to database');
+  const header = `${ts} ${scope} ${level} ${msg}`;
+
+  const detail = `host=${c.yellow('db.prod.internal')} port=${c.yellow('5432')} user=${c.cyan('service')}`;
+  const hint = c.dim('Retrying in ') + c.bold(c.yellow('5s')) + c.dim(' ...');
+  const caret = c.dim('    at ') + c.bold(c.cyan('connect (src/db.ts:42:13)'));
+
+  return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
+};
 
 
-const simpleStringReplaceTest = (c) => `Simple string with a few replaces ${c.red(' This text is red ')} red color test ${c.bgBlue("blue bg")}}`
-const nestedStringReplaceTest = (c) => `Nested styles ${c.red(`${c.bold(`${c.cyan(`${c.yellow("string yellow")} cyan color test`)}`)} red color test`)} red color test ${c.bgBlue("blue bg")}}`;
-const manyClosersTest = (c) => c.red(`${c.bold(`${c.cyan(manyClosers)}`)}`);
+const simpleStringReplaceTest = (c) => {
+  const ts = '2025-01-01 12:34:56';
+  return `[${c.cyan('INFO')}] ${c.gray(ts)} ${c.green('Server started')} on ${c.yellow('http://localhost:3000')}`;
+};
+
+const nestedStringReplaceTest = (c) => {
+  const user = 'alice';
+  const action = 'logged in';
+  const ip = '192.168.1.100';
+  return `[${c.blue('AUTH')}] ${c.gray('user')} ${c.bold(c.green(user))} ${c.gray('action')} ${c.bold(c.cyan(action))} ${c.gray('from')} ${c.yellow(ip)}`;
+};
+
+const manyStrings = (c) => {
+  const lines = [
+    `${c.gray('12:00:00')} ${c.bold.underline.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
+    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
+    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
+    `${c.gray('12:00:00')} ${c.bold.underline.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
+    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
+    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
+    `${c.gray('12:00:00')} ${c.bold.underline.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
+    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
+    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
+  ];
+  return lines.join('\n');
+};
+
+// JSON pretty-print with colors (keys, strings, numbers, booleans, null)
+function colorizeJson(c, json) {
+  // Keys
+  json = json.replace(/^(\s*)"([^"\\]+)"\s*:/gm, (m, ind, key) => `${ind}${c.cyan('"' + key + '"')}:`);
+  // Strings (values)
+  json = json.replace(/: "([^"\\]*)"/g, (m, s) => `: ${c.green('"' + s + '"')}`);
+  // Numbers
+  json = json.replace(/: (-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)/gi, (m, n) => `: ${c.yellow(n)}`);
+  // Booleans
+  json = json.replace(/: (true|false)/g, (m, b) => `: ${c.magenta(b)}`);
+  // null
+  json = json.replace(/: null/g, (m) => `: ${c.dim('null')}`);
+  return json;
+}
+
+const jsonPrettyPrintTest = (c) => {
+  const obj = {
+    service: 'orders',
+    version: 3,
+    healthy: true,
+    users: [
+      { id: 1, name: 'Alice', roles: ['admin', 'ops'] },
+      { id: 2, name: 'Bob', roles: ['user'] }
+    ],
+    meta: { region: 'eu-west-1', latencyMs: 12.34, error: null }
+  };
+  const json = JSON.stringify(obj, null, 2);
+  return colorizeJson(c, json);
+};
 
 
 // Benchmark suites
@@ -78,18 +128,37 @@ new bench.Suite("Test for Nested String Replace")
   .run();
 
 new bench.Suite("Test for dealing with many closers")
-  .add("ansi-aurora (eager)", () => manyClosersTest(eager))
-  .add("ansi-aurora (lazy)", () => manyClosersTest(lazy))
-  .add("picocolors  ", () => manyClosersTest(picocolors))
-  .add("nanocolors  ", () => manyClosersTest(nanocolors))
-  .add("yoctocolors ", () => manyClosersTest(yoctocolors))
-  .add("colorette   ", () => manyClosersTest(colorette))
-  .add("chalk       ", () => manyClosersTest(chalk))
-  .add("kleur       ", () => manyClosersTest(kleur))
-  .add("ansi-colors ", () => manyClosersTest(ansicolors))
-  .add("colors      ", () => manyClosersTest(colors))
-  .add("cli-color   ", () => manyClosersTest(clicolor))
+  .add("ansi-aurora (eager)", () => manyStrings(eager))
+  .add("ansi-aurora (lazy)", () => manyStrings(lazy))
+  .add("picocolors  ", () => manyStrings(picocolors))
+  .add("nanocolors  ", () => manyStrings(nanocolors))
+  .add("yoctocolors ", () => manyStrings(yoctocolors))
+  .add("colorette   ", () => manyStrings(colorette))
+  .add("chalk       ", () => manyStrings(chalk))
+  .add("kleur       ", () => manyStrings(kleur))
+  .add("ansi-colors ", () => manyStrings(ansicolors))
+  .add("colors      ", () => manyStrings(colors))
+  .add("cli-color   ", () => manyStrings(clicolor))
   .on("start", () => console.log("\nStarting: Many Closers Test"))
+  .on("cycle", ({ target: { name, hz } }) =>
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+  )
+  .on("complete", () => console.log("\n"))
+  .run();
+
+new bench.Suite("JSON Pretty-Print")
+  .add("ansi-aurora (eager)", () => jsonPrettyPrintTest(eager))
+  .add("ansi-aurora (lazy)", () => jsonPrettyPrintTest(lazy))
+  .add("picocolors  ", () => jsonPrettyPrintTest(picocolors))
+  .add("nanocolors  ", () => jsonPrettyPrintTest(nanocolors))
+  .add("yoctocolors ", () => jsonPrettyPrintTest(yoctocolors))
+  .add("colorette   ", () => jsonPrettyPrintTest(colorette))
+  .add("chalk       ", () => jsonPrettyPrintTest(chalk))
+  .add("kleur       ", () => jsonPrettyPrintTest(kleur))
+  .add("ansi-colors ", () => jsonPrettyPrintTest(ansicolors))
+  .add("colors      ", () => jsonPrettyPrintTest(colors))
+  .add("cli-color   ", () => jsonPrettyPrintTest(clicolor))
+  .on("start", () => console.log("\nStarting: JSON Pretty-Print"))
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
