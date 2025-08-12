@@ -273,6 +273,27 @@ function metaFromAnsi256(isBg, n, level) {
 const DYNAMIC_CACHE = new Map();
 const cacheKey = (kind, val, isBg, level, base) => `${kind}:${isBg?1:0}:${level}:${val}|${base.join(',')}`;
 
+// Fast ANSI escape matcher (CSI, OSC, etc.) used for stripColor
+// Covers common SGR/CSI sequences like \x1B[31m and resets, without heavy backtracking
+const ANSI_PATTERN = /\x1B\[[0-?]*[ -\/]*[@-~]/g;
+
+// Public: strip ANSI escape sequences from a string
+export function stripColor(input) {
+  const s = (input ?? '') + '';
+  if (s.length === 0) return '';
+  return s.replace(ANSI_PATTERN, '');
+}
+
+// Public: supportsColor helpers (chalk-like)
+export function getSupportsColor() {
+  const level = detectColorLevel();
+  return level > 0
+    ? { level, hasBasic: level >= 1, has256: level >= 2, has16m: level >= 3 }
+    : { level: 0, hasBasic: false, has256: false, has16m: false };
+}
+
+export const supportsColor = getSupportsColor();
+
 // Chainable fluent API (getter-based), minimal overhead
 const STYLE_META = {
   // Modifiers
@@ -327,13 +348,22 @@ const STYLE_META = {
 
 const CHAIN_PROTO = {};
 
-function makeChainFrom(styleKeys) {
+function makeChainFrom(styleKeys, perLineReopen = false) {
   const metas = styleKeys.map((k) => typeof k === 'string' ? STYLE_META[k] : k);
   const openCombined = metas.map((m) => m.open).join('');
   const closeCombined = metas.slice().reverse().map((m) => m.close).join('');
   const replacers = metas.map((m) => [m.close, m.replace || m.open]);
 
   function chainFormatter(input) {
+    // Varargs join for chalk-compat: join with space when multiple args
+    if (arguments.length > 1) {
+      let combined = '';
+      for (let i = 0; i < arguments.length; i++) {
+        if (i) combined += ' ';
+        combined += (arguments[i] ?? '') + '';
+      }
+      input = combined;
+    }
     const strInput = input + '';
     if (strInput.length === 0) return '';
     let body = strInput;
@@ -343,10 +373,14 @@ function makeChainFrom(styleKeys) {
       const first = body.indexOf(close);
       if (first !== -1) body = replaceClose(body, close, repl, first);
     }
+    if (perLineReopen) {
+      body = body.replace(/\r?\n/g, closeCombined + '$&' + openCombined);
+    }
     return openCombined + body + closeCombined;
   }
 
   Object.defineProperty(chainFormatter, '_aaStyles', { value: styleKeys, enumerable: false });
+  Object.defineProperty(chainFormatter, '_aaPerLineReopen', { value: perLineReopen, enumerable: false });
   return Object.setPrototypeOf(chainFormatter, CHAIN_PROTO);
 }
 
@@ -356,7 +390,8 @@ for (const key of Object.keys(STYLE_META)) {
     configurable: false,
     get: function () {
       const base = this && this._aaStyles ? this._aaStyles : [];
-      return makeChainFrom(base.concat(key));
+      const perLine = !!(this && this._aaPerLineReopen);
+      return makeChainFrom(base.concat(key), perLine);
     },
   });
 }
@@ -370,12 +405,12 @@ Object.defineProperties(CHAIN_PROTO, {
       return function hexFn(color) {
         const base = (self && self._aaStyles) ? self._aaStyles : [];
         const rgb = parseHexColor(color) || [255,255,255];
-        const level = detectColorLevel();
+        const level = (self && typeof self._aaLevel === 'number') ? self._aaLevel : detectColorLevel();
         const meta = metaFromRgb(false, rgb[0], rgb[1], rgb[2], level);
         const key = cacheKey('hex', `${rgb[0]},${rgb[1]},${rgb[2]}`, false, level, base);
         const cached = DYNAMIC_CACHE.get(key);
         if (cached) return cached;
-        const fn = makeChainFrom(base.concat(meta));
+        const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
         DYNAMIC_CACHE.set(key, fn);
         return fn;
       };
@@ -388,12 +423,12 @@ Object.defineProperties(CHAIN_PROTO, {
       return function bgHexFn(color) {
         const base = (self && self._aaStyles) ? self._aaStyles : [];
         const rgb = parseHexColor(color) || [255,255,255];
-        const level = detectColorLevel();
+        const level = (self && typeof self._aaLevel === 'number') ? self._aaLevel : detectColorLevel();
         const meta = metaFromRgb(true, rgb[0], rgb[1], rgb[2], level);
         const key = cacheKey('bgHex', `${rgb[0]},${rgb[1]},${rgb[2]}`, true, level, base);
         const cached = DYNAMIC_CACHE.get(key);
         if (cached) return cached;
-        const fn = makeChainFrom(base.concat(meta));
+        const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
         DYNAMIC_CACHE.set(key, fn);
         return fn;
       };
@@ -405,12 +440,12 @@ Object.defineProperties(CHAIN_PROTO, {
       const self = this;
       return function ansi256Fn(n) {
         const base = (self && self._aaStyles) ? self._aaStyles : [];
-        const level = detectColorLevel();
+        const level = (self && typeof self._aaLevel === 'number') ? self._aaLevel : detectColorLevel();
         const meta = metaFromAnsi256(false, n|0, level);
         const key = cacheKey('ansi256', n|0, false, level, base);
         const cached = DYNAMIC_CACHE.get(key);
         if (cached) return cached;
-        const fn = makeChainFrom(base.concat(meta));
+        const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
         DYNAMIC_CACHE.set(key, fn);
         return fn;
       };
@@ -422,16 +457,91 @@ Object.defineProperties(CHAIN_PROTO, {
       const self = this;
       return function bgAnsi256Fn(n) {
         const base = (self && self._aaStyles) ? self._aaStyles : [];
-        const level = detectColorLevel();
+        const level = (self && typeof self._aaLevel === 'number') ? self._aaLevel : detectColorLevel();
         const meta = metaFromAnsi256(true, n|0, level);
         const key = cacheKey('bgAnsi256', n|0, true, level, base);
         const cached = DYNAMIC_CACHE.get(key);
         if (cached) return cached;
-        const fn = makeChainFrom(base.concat(meta));
+        const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
         DYNAMIC_CACHE.set(key, fn);
         return fn;
       };
     }
+  }
+});
+
+// Additional dynamic color builders and simple color space conversions
+function clamp01(x){ return x < 0 ? 0 : x > 1 ? 1 : x; }
+function hslToRgb(h, s, l){
+  h = ((h % 360) + 360) % 360; s = clamp01(s/100); l = clamp01(l/100);
+  const c = (1 - Math.abs(2*l - 1)) * s; const hp = h/60; const x = c * (1 - Math.abs((hp % 2) - 1));
+  let r=0,g=0,b=0;
+  if (hp < 1){ r=c; g=x; } else if (hp < 2){ r=x; g=c; } else if (hp < 3){ g=c; b=x; } else if (hp < 4){ g=x; b=c; } else if (hp < 5){ r=x; b=c; } else { r=c; b=x; }
+  const m = l - c/2; return [Math.round((r+m)*255), Math.round((g+m)*255), Math.round((b+m)*255)];
+}
+function hsvToRgb(h, s, v){ h=((h%360)+360)%360; s=clamp01(s/100); v=clamp01(v/100);
+  const c=v*s; const hp=h/60; const x=c*(1-Math.abs((hp%2)-1)); let r=0,g=0,b=0;
+  if (hp<1){ r=c; g=x; } else if (hp<2){ r=x; g=c; } else if (hp<3){ g=c; b=x; } else if (hp<4){ g=x; b=c; } else if (hp<5){ r=x; b=c; } else { r=c; b=x; }
+  const m=v-c; return [Math.round((r+m)*255), Math.round((g+m)*255), Math.round((b+m)*255)];
+}
+function hwbToRgb(h, w, bl){ h=((h%360)+360)%360; w=clamp01(w/100); bl=clamp01(bl/100);
+  const [ri,gi,bi]=hsvToRgb(h,100,100).map(x=>x/255); const inv=w+bl; const f=inv>1? (1/inv) : 1; const r=(ri*(1-w-bl)+w)*255*f; const g=(gi*(1-w-bl)+w)*255*f; const b=(bi*(1-w-bl)+w)*255*f; return [Math.round(r),Math.round(g),Math.round(b)];
+}
+
+function installDynamicBuilder(name, toRgb, isBg){
+  Object.defineProperty(CHAIN_PROTO, name, {
+    enumerable: false,
+    get(){
+      const self=this;
+      return function dyn(...params){
+        const base = (self && self._aaStyles) ? self._aaStyles : [];
+        const [r,g,b] = toRgb(...params);
+        const level = (self && typeof self._aaLevel === 'number') ? self._aaLevel : detectColorLevel();
+        const meta = metaFromRgb(!!isBg, r, g, b, level);
+        const key = cacheKey(name, `${r},${g},${b}`, !!isBg, level, base);
+        const cached = DYNAMIC_CACHE.get(key); if (cached) return cached;
+        const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
+        DYNAMIC_CACHE.set(key, fn); return fn;
+      };
+    }
+  });
+}
+
+installDynamicBuilder('rgb', (r,g,b)=>[r|0,g|0,b|0], false);
+installDynamicBuilder('bgRgb', (r,g,b)=>[r|0,g|0,b|0], true);
+installDynamicBuilder('hsl', (h,s,l)=>hslToRgb(h,s,l), false);
+installDynamicBuilder('bgHsl', (h,s,l)=>hslToRgb(h,s,l), true);
+installDynamicBuilder('hsv', (h,s,v)=>hsvToRgb(h,s,v), false);
+installDynamicBuilder('bgHsv', (h,s,v)=>hsvToRgb(h,s,v), true);
+installDynamicBuilder('hwb', (h,w,b)=>hwbToRgb(h,w,b), false);
+installDynamicBuilder('bgHwb', (h,w,b)=>hwbToRgb(h,w,b), true);
+
+Object.defineProperty(CHAIN_PROTO, 'ansi', {
+  enumerable:false,
+  get(){
+    const self=this; return function ansi(n){
+      const base = (self && self._aaStyles) ? self._aaStyles : [];
+      const idx=(n|0)%16; const palette = BASIC_FG[idx];
+      const meta = { open: palette[0], close: palette[1], replace: palette[0] };
+      const key = cacheKey('ansi', idx, false, (self && self._aaLevel) || 1, base);
+      const cached = DYNAMIC_CACHE.get(key); if (cached) return cached;
+      const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
+      DYNAMIC_CACHE.set(key, fn); return fn;
+    };
+  }
+});
+Object.defineProperty(CHAIN_PROTO, 'bgAnsi', {
+  enumerable:false,
+  get(){
+    const self=this; return function bgAnsi(n){
+      const base = (self && self._aaStyles) ? self._aaStyles : [];
+      const idx=(n|0)%16; const palette = BASIC_BG[idx];
+      const meta = { open: palette[0], close: palette[1], replace: palette[0] };
+      const key = cacheKey('bgAnsi', idx, true, (self && self._aaLevel) || 1, base);
+      const cached = DYNAMIC_CACHE.get(key); if (cached) return cached;
+      const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
+      DYNAMIC_CACHE.set(key, fn); return fn;
+    };
   }
 });
 
@@ -602,6 +712,65 @@ export const hex = CHAIN_PROTO.hex.bind({ _aaStyles: [] });
 export const bgHex = CHAIN_PROTO.bgHex.bind({ _aaStyles: [] });
 export const ansi256 = CHAIN_PROTO.ansi256.bind({ _aaStyles: [] });
 export const bgAnsi256 = CHAIN_PROTO.bgAnsi256.bind({ _aaStyles: [] });
+// dynamic helpers (single export each)
+export const rgb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'rgb')?.get?.call({ _aaStyles: [] });
+export const bgRgb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgRgb')?.get?.call({ _aaStyles: [] });
+export const hsl = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hsl')?.get?.call({ _aaStyles: [] });
+export const bgHsl = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHsl')?.get?.call({ _aaStyles: [] });
+export const hsv = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hsv')?.get?.call({ _aaStyles: [] });
+export const bgHsv = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHsv')?.get?.call({ _aaStyles: [] });
+export const hwb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hwb')?.get?.call({ _aaStyles: [] });
+export const bgHwb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHwb')?.get?.call({ _aaStyles: [] });
+export const ansi = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'ansi')?.get?.call({ _aaStyles: [] });
+export const bgAnsi = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgAnsi')?.get?.call({ _aaStyles: [] });
+// duplicate removed
+// duplicates removed below
+
+// Callable root factory with getters and instance-level options
+export function createAurora(options = {}) {
+  const context = {
+    _aaStyles: [],
+    _aaLevel: typeof options.level === 'number' ? options.level : DEFAULT_COLOR_LEVEL,
+    _aaPerLineReopen: !!options.perLineReopen,
+    _aaJoinArgs: options.joinArgs !== false,
+  };
+
+  function root() {
+    // Tagged template support: root`a ${b} c`
+    if (Array.isArray(arguments[0]) && Object.prototype.hasOwnProperty.call(arguments[0], 'raw')) {
+      const strings = arguments[0];
+      const values = Array.prototype.slice.call(arguments, 1);
+      let out = '';
+      for (let i = 0; i < strings.length; i++) {
+        out += strings[i];
+        if (i < values.length) out += values[i] + '';
+      }
+      return out;
+    }
+    if (context._aaJoinArgs && arguments.length > 1) {
+      let combined = '';
+      for (let i = 0; i < arguments.length; i++) {
+        if (i) combined += ' ';
+        combined += (arguments[i] ?? '') + '';
+      }
+      return combined;
+    }
+    return (arguments[0] ?? '') + '';
+  }
+
+  // Attach chain proto for getters and dynamic builders
+  Object.setPrototypeOf(root, CHAIN_PROTO);
+  // Attach instance context fields so getters can read level/per-line flags
+  Object.assign(root, context);
+  Object.defineProperty(root, 'level', {
+    get() { return this._aaLevel; },
+    set(v) { this._aaLevel = (v | 0); },
+  });
+  Object.defineProperty(root, 'supportsColor', {
+    get() { return this._aaLevel > 0; },
+  });
+  return root;
+}
 
 // =============== LAZY BUILDER (opt-in, zero-scan rendering) ===============
 

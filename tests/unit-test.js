@@ -105,6 +105,30 @@ class CompatibilityTests {
       "\u001B[31mfoo\u001B[39m",
       "should apply red"
     );
+
+    // Callable root instance tests
+    const a = c.createAurora ? c.createAurora({ level: 3, joinArgs: true }) : null;
+    if (a) {
+      runner.assertEqual(typeof a, 'function', 'createAurora returns callable');
+      runner.assertEqual(a.level, 3, 'instance has level');
+      runner.assertEqual(a.supportsColor, true, 'supportsColor reflects level');
+      runner.assertEqual(a.red.bold('x'), '\u001b[31m\u001b[1mx\u001b[22m\u001b[39m', 'instance getters work');
+      runner.assertEqual(a('foo','bar'), 'foo bar', 'varargs join on callable root');
+      // tagged template basic concat
+      const tagOut = a`A ${'B'} C`;
+      runner.assertEqual(tagOut, 'A B C', 'tagged template concatenates values');
+      // Per-instance level toggling
+      a.level = 0;
+      runner.assertEqual(a.hex('#ff0000')('x'), 'x', 'level=0 disables dynamic color');
+    }
+
+    // stripColor and supportsColor
+    const colored = c.red.bold('x');
+    runner.assertEqual(c.stripColor(colored), 'x', 'stripColor removes SGR');
+    const sc = c.supportsColor || c.getSupportsColor?.();
+    if (sc) {
+      runner.assertEqual(typeof sc.level === 'number', true, 'supportsColor has level');
+    }
   }
 }
 
@@ -548,6 +572,7 @@ class AnsiFormattingTests {
     this.testBlackAnsiFormatting(runner);
     this.testWhiteAnsiFormatting(runner);
     this.testColorLevelBasic256Truecolor(runner);
+    this.testDynamicColorSuite(runner);
   }
 
   static testRedAnsiFormatting(runner) {
@@ -558,6 +583,19 @@ class AnsiFormattingTests {
       expected,
       "proper ANSI red() - specific color reset"
     );
+  }
+
+  static testDynamicColorSuite(runner) {
+    // Force truecolor for deterministic checks
+    const prev = process.env.FORCE_COLOR; process.env.FORCE_COLOR = '3';
+    runner.assertEqual(c.rgb(255,0,0)('x'), '\u001b[38;2;255;0;0mx\u001b[39m', 'rgb truecolor');
+    runner.assertEqual(c.bgRgb(0,255,0)('x'), '\u001b[48;2;0;255;0mx\u001b[49m', 'bgRgb truecolor');
+    runner.assertEqual(c.hsl(0,100,50)('x'), '\u001b[38;2;255;0;0mx\u001b[39m', 'hsl red');
+    runner.assertEqual(c.hsv(120,100,100)('x'), '\u001b[38;2;0;255;0mx\u001b[39m', 'hsv green');
+    runner.assertEqual(c.hwb(240,0,0)('x'), '\u001b[38;2;0;0;255mx\u001b[39m', 'hwb blue');
+    runner.assertEqual(c.ansi(1)('x'), '\u001b[31mx\u001b[39m', 'ansi red');
+    runner.assertEqual(c.bgAnsi(4)('x'), '\u001b[44mx\u001b[49m', 'bgAnsi blue');
+    if (prev === undefined) delete process.env.FORCE_COLOR; else process.env.FORCE_COLOR = prev;
   }
 
   static testGreenAnsiFormatting(runner) {
