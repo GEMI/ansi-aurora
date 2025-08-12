@@ -76,10 +76,40 @@ class TestRunner {
   }
 }
 
+class CompatibilityTests {
+  static run(runner) {
+    console.log("\n✨ Testing Compatibility:")
+    
+    runner.assertEqual(
+      c.bold(['foo', 'bar']), 
+      '\u001B[1mfoo,bar\u001B[22m',
+      "should cast to array to string"
+    )
+
+    runner.assertEqual(
+      c.red(1234), 
+      '\u001b[31m1234\u001b[39m',
+      "should cast to number to string"
+    )
+
+    runner.assertEqual(
+      c.underline('foo'), 
+      '\u001B[4mfoo\u001B[24m',
+      "should apply underline"
+    )
+
+    runner.assertEqual(
+      c.red('foo'), 
+      '\u001B[31mfoo\u001B[39m',
+      "should apply red"
+    )
+  }
+}
+
 class ModifierTests {
   static run(runner) {
     console.log("\n✨ Testing Modifiers:")
-    
+
     this.testBoldModifier(runner)
   }
 
@@ -153,6 +183,9 @@ class ChainingTests {
     runner.assertEqual(c.bold(c.red('string')), '\u001b[1m\u001b[31mstring\u001b[39m\u001b[22m', 'Should apply bold with red color');
     runner.assertEqual(c.bold(c.white('string')), '\u001b[1m\u001b[37mstring\u001b[39m\u001b[22m', 'Should apply bold with white color');
     runner.assertEqual(c.bold(c.yellow('string')), '\u001b[1m\u001b[33mstring\u001b[39m\u001b[22m', 'Should apply bold with yellow color');
+
+    runner.assertEqual(c.red.bgGreen.underline('foo'), '\u001B[31m\u001B[42m\u001B[4mfoo\u001B[24m\u001B[49m\u001B[39m', 'Should apply red, green, and underline');
+    runner.assertEqual(c.underline.red.bgGreen('foo'), '\u001B[4m\u001B[31m\u001B[42mfoo\u001B[49m\u001B[39m\u001B[24m', 'Should apply underline, red, and green');
   }
 }
 
@@ -171,6 +204,7 @@ class NestingTests {
     runner.assertEqual(c.red(c.bold('Red Bold')), '\u001b[31m\u001b[1mRed Bold\u001b[22m\u001b[39m', 'should apply red and bold styles in nesting');
     runner.assertEqual(c.red(`R${c.green(`G${c.blue('B')}G`)}R`), '\u001b[31mR\u001b[32mG\u001b[34mB\u001b[32mG\u001b[31mR\u001b[39m', 'should apply red, green, and blue styles in nesting');
     runner.assertEqual(c.bgRed('foo\nbar') + 'baz qux', '\u001b[41mfoo\nbar\u001b[49mbaz qux', 'should apply background red color');
+    runner.assertEqual(c.red(`Error: ${c.yellow('Warning')} continues in red`), '\u001B[31mError: \u001B[33mWarning\u001B[31m continues in red\u001B[39m', 'should apply background red color');
 
   }
 
@@ -196,10 +230,6 @@ class NestingTests {
     )
   }
 }
-
-// ============================================================================
-// ANSI FORMATTING TESTS - EXPLICIT
-// ============================================================================
 
 class AnsiFormattingTests {
   static run(runner) {
@@ -462,6 +492,7 @@ function runAllTests() {
   
   const runner = new TestRunner()
   
+  CompatibilityTests.run(runner)
   ModifierTests.run(runner)
   ColorTests.run(runner)
   ChainingTests.run(runner)

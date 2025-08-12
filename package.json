@@ -35,6 +35,7 @@
     "kleur": "^4.1.5",
     "nanocolors": "^0.2.13",
     "picocolors": "^1.0.0",
-    "skia-canvas": "^2.0.2"
+    "skia-canvas": "^2.0.2",
+    "yoctocolors": "^2.1.1"
   }
 }

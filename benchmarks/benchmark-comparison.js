@@ -10,6 +10,7 @@ import ansicolors from "ansi-colors";
 import clicolor from "cli-color";
 import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
+import yoctocolors from "yoctocolors";
 
 const test = (c) =>
   c.red(`${c.bold(`${c.cyan(`${c.yellow("yellow")}cyan`)}`)}red`);
@@ -22,6 +23,7 @@ new bench.Suite()
   .add("  colors                   ", () => test(colors))
   .add("  ansi-colors              ", () => test(ansicolors))
   .add("  picocolors               ", () => test(picocolors))
+  .add("  yoctocolors              ", () => test(yoctocolors))
   .add("  cli-color                ", () => test(clicolor))
   .add("  colorette                ", () => test(colorette))
   .add("  nanocolors               ", () => test(nanocolors))

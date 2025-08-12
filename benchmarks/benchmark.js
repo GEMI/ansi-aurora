@@ -8,6 +8,7 @@ import ansicolors from "ansi-colors";
 import clicolor from "cli-color";
 import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
+import yoctocolors from "yoctocolors";
 
 
 const eager = aurora;
@@ -43,6 +44,7 @@ new bench.Suite("Simple Test")
   .add("ansi-aurora (lazy)", () => simpleStringReplaceTest(lazy))
   .add("picocolors  ", () => simpleStringReplaceTest(picocolors))
   .add("nanocolors  ", () => simpleStringReplaceTest(nanocolors))
+  .add("yoctocolors ", () => simpleStringReplaceTest(yoctocolors))
   .add("colorette   ", () => simpleStringReplaceTest(colorette))
   .add("chalk       ", () => simpleStringReplaceTest(chalk))
   .add("kleur       ", () => simpleStringReplaceTest(kleur))
@@ -61,6 +63,7 @@ new bench.Suite("Test for Nested String Replace")
   .add("ansi-aurora (lazy)", () => nestedStringReplaceTest(lazy))
   .add("picocolors  ", () => nestedStringReplaceTest(picocolors))
   .add("nanocolors  ", () => nestedStringReplaceTest(nanocolors))
+  .add("yoctocolors ", () => nestedStringReplaceTest(yoctocolors))
   .add("colorette   ", () => nestedStringReplaceTest(colorette))
   .add("chalk       ", () => nestedStringReplaceTest(chalk))
   .add("kleur       ", () => nestedStringReplaceTest(kleur))
@@ -79,6 +82,7 @@ new bench.Suite("Test for dealing with many closers")
   .add("ansi-aurora (lazy)", () => manyClosersTest(lazy))
   .add("picocolors  ", () => manyClosersTest(picocolors))
   .add("nanocolors  ", () => manyClosersTest(nanocolors))
+  .add("yoctocolors ", () => manyClosersTest(yoctocolors))
   .add("colorette   ", () => manyClosersTest(colorette))
   .add("chalk       ", () => manyClosersTest(chalk))
   .add("kleur       ", () => manyClosersTest(kleur))
@@ -97,6 +101,7 @@ new bench.Suite("Test for Deeply Nested structures")
   .add("ansi-aurora (lazy)", () => deeplyNested(lazy))
   .add("picocolors  ", () => deeplyNested(picocolors))
   .add("colorette   ", () => deeplyNested(colorette))
+  .add("yoctocolors ", () => deeplyNested(yoctocolors))
   .add("chalk       ", () => deeplyNested(chalk))
   .add("kleur       ", () => deeplyNested(kleur))
   .add("ansi-colors ", () => deeplyNested(ansicolors))

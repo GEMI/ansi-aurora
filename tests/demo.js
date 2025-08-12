@@ -76,6 +76,7 @@ console.log(
   )}`
 );
 
+console.log('  Allows to replace one word with a different color. ', aurora.red(`Error: ${aurora.yellow('Warning')} continues in red`))
 
 // === Complex String with Interpolation ===
 console.log("\nComplex String with Interpolation:");

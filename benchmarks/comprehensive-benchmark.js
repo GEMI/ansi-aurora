@@ -8,6 +8,7 @@ import ansicolors from "ansi-colors";
 import clicolor from "cli-color";
 import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
+import yoctocolors from "yoctocolors";
 
 console.log("🎨 ANSI Color Library Performance Test Suite");
 console.log("=" .repeat(60));
@@ -124,6 +125,7 @@ const libraries = {
   "cli-color": clicolor,
   "colorette": colorette,
   "nanocolors": nanocolors
+  , "yoctocolors": yoctocolors
 };
 
 // Run comprehensive benchmarks

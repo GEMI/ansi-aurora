@@ -8,6 +8,7 @@ import ansicolors from "ansi-colors";
 import clicolor from "cli-color";
 import * as colorette from "colorette";
 import * as nanocolors from "nanocolors";
+import yoctocolors from "yoctocolors";
 
 console.log("🔥 STRESS TESTING ANSI COLOR LIBRARIES");
 console.log("=" .repeat(50));
@@ -135,6 +136,7 @@ const libraries = {
   "cli-color": clicolor,
   "colorette": colorette,
   "nanocolors": nanocolors
+  , "yoctocolors": yoctocolors
 };
 
 // Run stress tests
