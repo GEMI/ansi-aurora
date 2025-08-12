@@ -8,7 +8,10 @@
     "test": "node tests/unit-test.js",
     "test:all": "node tests/unit-test.js",
     "demo": "node tests/demo.js",
-    "bench": "node benchmarks/benchmark.js"
+    "bench": "node benchmarks/benchmark.js",
+    "bench:macro": "node benchmarks/macro-throughput.js",
+    "banner": "node scripts/generate-aurora-banner.js",
+    "banner:gallery": "node scripts/generate-aurora-gallery.js"
   },
   "keywords": [
     "ansi",
@@ -31,6 +34,7 @@
     "colors": "^1.4.0",
     "kleur": "^4.1.5",
     "nanocolors": "^0.2.13",
-    "picocolors": "^1.0.0"
+    "picocolors": "^1.0.0",
+    "skia-canvas": "^2.0.2"
   }
 }
