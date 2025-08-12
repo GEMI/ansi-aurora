@@ -633,18 +633,30 @@ class AnsiFormattingTests {
   static testColorLevelBasic256Truecolor(runner) {
     // Simulate level via env var FORCE_COLOR. Our module reads level at load,
     // so we assert using the dynamic color builders which compute per call.
-    process.env.FORCE_COLOR = '1';
+    process.env.FORCE_COLOR = "1";
     delete process.env.NO_COLOR;
-    const basicRed = c.hex('#FF0000')('hello');
-    runner.assertEqual(basicRed, '\u001B[91mhello\u001B[39m', 'level 1 maps hex to bright red');
+    const basicRed = c.hex("#FF0000")("hello");
+    runner.assertEqual(
+      basicRed,
+      "\u001B[91mhello\u001B[39m",
+      "level 1 maps hex to bright red"
+    );
 
-    process.env.FORCE_COLOR = '2';
-    const red256 = c.ansi256(196)('hello');
-    runner.assertEqual(red256, '\u001B[38;5;196mhello\u001B[39m', 'level 2 uses 256-color SGR');
+    process.env.FORCE_COLOR = "2";
+    const red256 = c.ansi256(196)("hello");
+    runner.assertEqual(
+      red256,
+      "\u001B[38;5;196mhello\u001B[39m",
+      "level 2 uses 256-color SGR"
+    );
 
-    process.env.FORCE_COLOR = '3';
-    const trueRed = c.hex('#FF0000')('hello');
-    runner.assertEqual(trueRed, '\u001B[38;2;255;0;0mhello\u001B[39m', 'level 3 uses truecolor SGR');
+    process.env.FORCE_COLOR = "3";
+    const trueRed = c.hex("#FF0000")("hello");
+    runner.assertEqual(
+      trueRed,
+      "\u001B[38;2;255;0;0mhello\u001B[39m",
+      "level 3 uses truecolor SGR"
+    );
 
     delete process.env.FORCE_COLOR;
   }
@@ -731,11 +743,14 @@ class AnsiAuroraLazyAPITests {
 
     // Public API guarantees: results are plain strings (lazy internals are not exposed)
     const nested = c.red(c.bold("x"));
-    runner.assertEqual(typeof nested, "string", "nested style returns a string");
+    runner.assertEqual(
+      typeof nested,
+      "string",
+      "nested style returns a string"
+    );
 
     const chaining = c.red.bold("x");
     runner.assertEqual(typeof chaining, "string", "chain API returns a string");
-    
 
     // Template literals and concatenation should produce correct strings
     runner.assertEqual(
@@ -900,6 +915,39 @@ class ResetFunctionTests {
   }
 }
 
+class ColorLevelTests {
+  static run(runner) {
+    console.log("\n🔄 Testing Color Level (env-driven):");
+
+    const restore = {
+      FORCE_COLOR: process.env.FORCE_COLOR,
+      NO_COLOR: process.env.NO_COLOR,
+    };
+
+    // NO_COLOR should disable dynamic colors
+    process.env.NO_COLOR = '1';
+    delete process.env.FORCE_COLOR;
+    const noColorHex = c.hex('#FF0000')('x');
+    const noColor256 = c.ansi256(196)('x');
+    runner.assertEqual(noColorHex, 'x', 'NO_COLOR disables hex colors');
+    runner.assertEqual(noColor256, 'x', 'NO_COLOR disables 256 colors');
+
+    // Toggling FORCE_COLOR should change output style
+    delete process.env.NO_COLOR;
+    process.env.FORCE_COLOR = '3';
+    const truecolor = c.hex('#00ff00')('g');
+    runner.assertEqual(truecolor, '\u001b[38;2;0;255;0mg\u001b[39m', 'level 3 truecolor green');
+
+    process.env.FORCE_COLOR = '1';
+    const basicGreen = c.hex('#00ff00')('g');
+    runner.assertEqual(basicGreen, '\u001b[92mg\u001b[39m', 'level 1 maps to bright green');
+
+    // Clean up env
+    if (restore.FORCE_COLOR === undefined) delete process.env.FORCE_COLOR; else process.env.FORCE_COLOR = restore.FORCE_COLOR;
+    if (restore.NO_COLOR === undefined) delete process.env.NO_COLOR; else process.env.NO_COLOR = restore.NO_COLOR;
+  }
+}
+
 class ReplaceCloseFunctionTests {
   static run(runner) {
     console.log("\n🔄 Testing Replace Close Function:");
@@ -955,6 +1003,7 @@ function runAllTests() {
   ResetFunctionTests.run(runner);
   ReplaceCloseFunctionTests.run(runner);
   AnsiAuroraLazyAPITests.run(runner);
+  ColorLevelTests.run(runner);
 
   return runner.printSummary();
 }
