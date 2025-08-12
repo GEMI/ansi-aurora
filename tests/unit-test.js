@@ -402,8 +402,9 @@ class ChainingTests {
 
 
     // Converted from Chalk tests to ansi-aurora equivalents
-    // TODO: Chalk alias gray/grey not applicable; using brightBlack directly
-    runner.assertEqual(c.brightBlack('foo'), '\u001B[90mfoo\u001B[39m', 'brightBlack outputs 90/39 sequence');
+    // gray/grey aliases (like Chalk)
+    runner.assertEqual(c.gray('foo'), '\u001B[90mfoo\u001B[39m', 'gray outputs 90/39 sequence');
+    runner.assertEqual(c.grey('foo'), '\u001B[90mfoo\u001B[39m', 'grey outputs 90/39 sequence');
 
     // TODO: Chalk supports variable args join; ansi-aurora does not. Skipped.
     // runner.assertEqual(c.red('foo', 'bar'), '\u001B[31mfoo bar\u001B[39m', 'variable args join');
