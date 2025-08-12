@@ -131,6 +131,148 @@ const ANSI_CODES = {
 const createFormatter = (open, close, replace) => 
   (input) => formatter(input, open, close, replace);
 
+// ===================== COLOR LEVEL SUPPORT (0/1/2/3) =====================
+// 0: none, 1: basic (16), 2: 256, 3: truecolor
+function detectColorLevel() {
+  const force = env.FORCE_COLOR;
+  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
+  if (typeof force !== 'undefined') {
+    if (force === '' || force === 'true') return 1;
+    const n = Number(force);
+    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
+  }
+  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
+  const term = env.TERM || '';
+  if (/256(color)?/i.test(term)) return 2;
+  if (p.platform === 'win32') return 1;
+  if (((p.stdout || {}).isTTY)) return 1;
+  return 0;
+}
+
+const DEFAULT_COLOR_LEVEL = detectColorLevel();
+
+function parseHexColor(hex) {
+  if (typeof hex !== 'string') return null;
+  let s = hex.trim();
+  if (s[0] === '#') s = s.slice(1);
+  if (s.length === 3) {
+    const r = parseInt(s[0] + s[0], 16);
+    const g = parseInt(s[1] + s[1], 16);
+    const b = parseInt(s[2] + s[2], 16);
+    return [r, g, b];
+  }
+  if (s.length === 6) {
+    const r = parseInt(s.slice(0, 2), 16);
+    const g = parseInt(s.slice(2, 4), 16);
+    const b = parseInt(s.slice(4, 6), 16);
+    return [r, g, b];
+  }
+  return null;
+}
+
+const sq = (x) => x * x;
+function distanceRGB(a, b) { return sq(a[0]-b[0]) + sq(a[1]-b[1]) + sq(a[2]-b[2]); }
+
+function rgbToAnsi256(r, g, b) {
+  const gray = Math.round((((r + g + b) / 3) - 8) / 10);
+  if (gray >= 0 && gray <= 23) return 232 + gray;
+  const to6 = (v) => Math.round((v / 255) * 5);
+  const ri = to6(r), gi = to6(g), bi = to6(b);
+  return 16 + (36 * ri) + (6 * gi) + bi;
+}
+
+const BASIC_FG = [
+  [ANSI_CODES.BLACK, ANSI_CODES.FG_RESET, [0,0,0]],
+  [ANSI_CODES.RED, ANSI_CODES.FG_RESET, [205,0,0]],
+  [ANSI_CODES.GREEN, ANSI_CODES.FG_RESET, [0,205,0]],
+  [ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET, [205,205,0]],
+  [ANSI_CODES.BLUE, ANSI_CODES.FG_RESET, [0,0,238]],
+  [ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET, [205,0,205]],
+  [ANSI_CODES.CYAN, ANSI_CODES.FG_RESET, [0,205,205]],
+  [ANSI_CODES.WHITE, ANSI_CODES.FG_RESET, [229,229,229]],
+  [ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET, [127,127,127]],
+  [ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET, [255,0,0]],
+  [ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET, [0,255,0]],
+  [ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET, [255,255,0]],
+  [ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET, [92,92,255]],
+  [ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET, [255,0,255]],
+  [ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET, [0,255,255]],
+  [ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET, [255,255,255]],
+];
+const BASIC_BG = [
+  [ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET, [0,0,0]],
+  [ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET, [205,0,0]],
+  [ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET, [0,205,0]],
+  [ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET, [205,205,0]],
+  [ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET, [0,0,238]],
+  [ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET, [205,0,205]],
+  [ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET, [0,205,205]],
+  [ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET, [229,229,229]],
+  [ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET, [127,127,127]],
+  [ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET, [255,0,0]],
+  [ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET, [0,255,0]],
+  [ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET, [255,255,0]],
+  [ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, [92,92,255]],
+  [ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET, [255,0,255]],
+  [ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET, [0,255,255]],
+  [ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, [255,255,255]],
+];
+
+function nearestBasicMeta(isBg, r, g, b) {
+  const list = isBg ? BASIC_BG : BASIC_FG;
+  let best = 0; let bestD = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const d = distanceRGB([r,g,b], list[i][2]);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  const [open, close] = list[best];
+  return { open, close, replace: open };
+}
+
+function metaFromRgb(isBg, r, g, b, level) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level === 1) {
+    return nearestBasicMeta(isBg, r, g, b);
+  }
+  if (level === 2) {
+    const idx = rgbToAnsi256(r, g, b);
+    const open = isBg ? `\x1b[48;5;${idx}m` : `\x1b[38;5;${idx}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  const open = isBg ? `\x1b[48;2;${r};${g};${b}m` : `\x1b[38;2;${r};${g};${b}m`;
+  const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+  return { open, close, replace: open };
+}
+
+function metaFromAnsi256(isBg, n, level) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level >= 2) {
+    const open = isBg ? `\x1b[48;5;${n}m` : `\x1b[38;5;${n}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  let r=0,g=0,b=0;
+  if (n >= 232) {
+    const c = 8 + (n-232)*10; r=g=b=c;
+  } else if (n >= 16) {
+    const i = n - 16;
+    const ri = Math.floor(i / 36) % 6;
+    const gi = Math.floor(i / 6) % 6;
+    const bi = i % 6;
+    const to255 = (v) => v === 0 ? 0 : Math.round((v * 255) / 5);
+    r = to255(ri); g = to255(gi); b = to255(bi);
+  } else {
+    const palette = isBg ? BASIC_BG : BASIC_FG;
+    const [open, close] = palette[n % palette.length];
+    return { open, close, replace: open };
+  }
+  return nearestBasicMeta(isBg, r, g, b);
+}
+
+const DYNAMIC_CACHE = new Map();
+const cacheKey = (kind, val, isBg, level, base) => `${kind}:${isBg?1:0}:${level}:${val}|${base.join(',')}`;
+
 // Chainable fluent API (getter-based), minimal overhead
 const STYLE_META = {
   // Modifiers
@@ -186,7 +328,7 @@ const STYLE_META = {
 const CHAIN_PROTO = {};
 
 function makeChainFrom(styleKeys) {
-  const metas = styleKeys.map((k) => STYLE_META[k]);
+  const metas = styleKeys.map((k) => typeof k === 'string' ? STYLE_META[k] : k);
   const openCombined = metas.map((m) => m.open).join('');
   const closeCombined = metas.slice().reverse().map((m) => m.close).join('');
   const replacers = metas.map((m) => [m.close, m.replace || m.open]);
@@ -218,6 +360,80 @@ for (const key of Object.keys(STYLE_META)) {
     },
   });
 }
+
+// Expose dynamic color methods via chain prototype
+Object.defineProperties(CHAIN_PROTO, {
+  hex: {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function hexFn(color) {
+        const base = (self && self._aaStyles) ? self._aaStyles : [];
+        const rgb = parseHexColor(color) || [255,255,255];
+        const level = detectColorLevel();
+        const meta = metaFromRgb(false, rgb[0], rgb[1], rgb[2], level);
+        const key = cacheKey('hex', `${rgb[0]},${rgb[1]},${rgb[2]}`, false, level, base);
+        const cached = DYNAMIC_CACHE.get(key);
+        if (cached) return cached;
+        const fn = makeChainFrom(base.concat(meta));
+        DYNAMIC_CACHE.set(key, fn);
+        return fn;
+      };
+    }
+  },
+  bgHex: {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function bgHexFn(color) {
+        const base = (self && self._aaStyles) ? self._aaStyles : [];
+        const rgb = parseHexColor(color) || [255,255,255];
+        const level = detectColorLevel();
+        const meta = metaFromRgb(true, rgb[0], rgb[1], rgb[2], level);
+        const key = cacheKey('bgHex', `${rgb[0]},${rgb[1]},${rgb[2]}`, true, level, base);
+        const cached = DYNAMIC_CACHE.get(key);
+        if (cached) return cached;
+        const fn = makeChainFrom(base.concat(meta));
+        DYNAMIC_CACHE.set(key, fn);
+        return fn;
+      };
+    }
+  },
+  ansi256: {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function ansi256Fn(n) {
+        const base = (self && self._aaStyles) ? self._aaStyles : [];
+        const level = detectColorLevel();
+        const meta = metaFromAnsi256(false, n|0, level);
+        const key = cacheKey('ansi256', n|0, false, level, base);
+        const cached = DYNAMIC_CACHE.get(key);
+        if (cached) return cached;
+        const fn = makeChainFrom(base.concat(meta));
+        DYNAMIC_CACHE.set(key, fn);
+        return fn;
+      };
+    }
+  },
+  bgAnsi256: {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function bgAnsi256Fn(n) {
+        const base = (self && self._aaStyles) ? self._aaStyles : [];
+        const level = detectColorLevel();
+        const meta = metaFromAnsi256(true, n|0, level);
+        const key = cacheKey('bgAnsi256', n|0, true, level, base);
+        const cached = DYNAMIC_CACHE.get(key);
+        if (cached) return cached;
+        const fn = makeChainFrom(base.concat(meta));
+        DYNAMIC_CACHE.set(key, fn);
+        return fn;
+      };
+    }
+  }
+});
 
 function createAnsiAurora(enabled = isColorSupported) {
   if (!enabled) {
@@ -380,6 +596,12 @@ export const {
 } = ansiAuroraFixed;
 
 export { createAnsiAurora, replaceClose };
+
+// Export top-level dynamic color helpers by binding to chain proto root
+export const hex = CHAIN_PROTO.hex.bind({ _aaStyles: [] });
+export const bgHex = CHAIN_PROTO.bgHex.bind({ _aaStyles: [] });
+export const ansi256 = CHAIN_PROTO.ansi256.bind({ _aaStyles: [] });
+export const bgAnsi256 = CHAIN_PROTO.bgAnsi256.bind({ _aaStyles: [] });
 
 // =============== LAZY BUILDER (opt-in, zero-scan rendering) ===============
 

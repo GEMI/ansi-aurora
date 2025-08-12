@@ -387,30 +387,61 @@ class ChainingTests {
       "Should support resetting styles"
     );
 
-    const {red, green} = c.red;
+    const { red, green } = c.red;
     const redBold = red.bold;
     const greenBold = green.bold;
-  
-    // Ensure getters return distinct functions (no shared references)
-    runner.assertEqual(red !== green, true, "getters are distinct: red !== green");
-    runner.assertEqual(redBold !== greenBold, true, "chained getters are distinct: red.bold !== green.bold");
-  
-    // And they produce different outputs, not the same reference
-    runner.assertEqual(red('foo') !== green('foo'), true, "red('foo') !== green('foo')");
-    runner.assertEqual(redBold('bar') !== greenBold('bar'), true, "red.bold('bar') !== green.bold('bar')");
-    runner.assertEqual(green('baz') !== greenBold('baz'), true, "green('baz') !== green.bold('baz')");
 
+    // Ensure getters return distinct functions (no shared references)
+    runner.assertEqual(
+      red !== green,
+      true,
+      "getters are distinct: red !== green"
+    );
+    runner.assertEqual(
+      redBold !== greenBold,
+      true,
+      "chained getters are distinct: red.bold !== green.bold"
+    );
+
+    // And they produce different outputs, not the same reference
+    runner.assertEqual(
+      red("foo") !== green("foo"),
+      true,
+      "red('foo') !== green('foo')"
+    );
+    runner.assertEqual(
+      redBold("bar") !== greenBold("bar"),
+      true,
+      "red.bold('bar') !== green.bold('bar')"
+    );
+    runner.assertEqual(
+      green("baz") !== greenBold("baz"),
+      true,
+      "green('baz') !== green.bold('baz')"
+    );
 
     // Converted from Chalk tests to ansi-aurora equivalents
     // gray/grey aliases (like Chalk)
-    runner.assertEqual(c.gray('foo'), '\u001B[90mfoo\u001B[39m', 'gray outputs 90/39 sequence');
-    runner.assertEqual(c.grey('foo'), '\u001B[90mfoo\u001B[39m', 'grey outputs 90/39 sequence');
+    runner.assertEqual(
+      c.gray("foo"),
+      "\u001B[90mfoo\u001B[39m",
+      "gray outputs 90/39 sequence"
+    );
+    runner.assertEqual(
+      c.grey("foo"),
+      "\u001B[90mfoo\u001B[39m",
+      "grey outputs 90/39 sequence"
+    );
 
     // TODO: Chalk supports variable args join; ansi-aurora does not. Skipped.
     // runner.assertEqual(c.red('foo', 'bar'), '\u001B[31mfoo bar\u001B[39m', 'variable args join');
 
     // Falsy values
-    runner.assertEqual(c.red(0), '\u001B[31m0\u001B[39m', 'support falsy values: 0');
+    runner.assertEqual(
+      c.red(0),
+      "\u001B[31m0\u001B[39m",
+      "support falsy values: 0"
+    );
 
     // TODO: Chalk empty call returns empty; ansi-aurora functions coerce undefined. Skipped.
     // runner.assertEqual(c.red(), '', "don't output escape codes on empty input");
@@ -430,7 +461,11 @@ class ChainingTests {
     // new Chalk({level: 1}).hex('#FF0000')('hello') etc.
 
     // Equivalent of blackBright
-    runner.assertEqual(c.brightBlack('foo'), '\u001B[90mfoo\u001B[39m', 'supports brightBlack color');
+    runner.assertEqual(
+      c.brightBlack("foo"),
+      "\u001B[90mfoo\u001B[39m",
+      "supports brightBlack color"
+    );
 
     // TODO: chalkStderr.level not applicable. Skipped.
     // TODO: chalk callable object .apply/.bind/.call not applicable. Skipped.
@@ -512,6 +547,7 @@ class AnsiFormattingTests {
     this.testCyanAnsiFormatting(runner);
     this.testBlackAnsiFormatting(runner);
     this.testWhiteAnsiFormatting(runner);
+    this.testColorLevelBasic256Truecolor(runner);
   }
 
   static testRedAnsiFormatting(runner) {
@@ -593,6 +629,25 @@ class AnsiFormattingTests {
       "proper ANSI white() - specific color reset"
     );
   }
+
+  static testColorLevelBasic256Truecolor(runner) {
+    // Simulate level via env var FORCE_COLOR. Our module reads level at load,
+    // so we assert using the dynamic color builders which compute per call.
+    process.env.FORCE_COLOR = '1';
+    delete process.env.NO_COLOR;
+    const basicRed = c.hex('#FF0000')('hello');
+    runner.assertEqual(basicRed, '\u001B[91mhello\u001B[39m', 'level 1 maps hex to bright red');
+
+    process.env.FORCE_COLOR = '2';
+    const red256 = c.ansi256(196)('hello');
+    runner.assertEqual(red256, '\u001B[38;5;196mhello\u001B[39m', 'level 2 uses 256-color SGR');
+
+    process.env.FORCE_COLOR = '3';
+    const trueRed = c.hex('#FF0000')('hello');
+    runner.assertEqual(trueRed, '\u001B[38;2;255;0;0mhello\u001B[39m', 'level 3 uses truecolor SGR');
+
+    delete process.env.FORCE_COLOR;
+  }
 }
 
 // ============================================================================
@@ -667,6 +722,69 @@ class NumericValueTests {
     const expected = `${ANSI_CODES.red}${value}${ANSI_CODES.resetColor}`;
     const actual = c.red(value);
     runner.assertEqual(actual, expected, `proper ANSI red() with ${value}`);
+  }
+}
+
+class AnsiAuroraLazyAPITests {
+  static run(runner) {
+    console.log("\n🔄 Testing AnsiAurora Lazy API:");
+
+    // Public API guarantees: results are plain strings (lazy internals are not exposed)
+    const nested = c.red(c.bold("x"));
+    runner.assertEqual(typeof nested, "string", "nested style returns a string");
+
+    const chaining = c.red.bold("x");
+    runner.assertEqual(typeof chaining, "string", "chain API returns a string");
+    
+
+    // Template literals and concatenation should produce correct strings
+    runner.assertEqual(
+      `${nested}`,
+      "\x1b[31m\x1b[1mx\x1b[22m\x1b[39m",
+      "template literal coerces nested composition"
+    );
+
+    runner.assertEqual(
+      "" + nested,
+      "\x1b[31m\x1b[1mx\x1b[22m\x1b[39m",
+      "string concatenation coerces nested composition"
+    );
+
+    // Strict equality should succeed for public strings
+    runner.assertEqual(
+      chaining === "\x1b[31m\x1b[1mx\x1b[22m\x1b[39m",
+      true,
+      "eager equals expected bytes"
+    );
+
+    runner.assertEqual(
+      nested === "\x1b[31m\x1b[1mx\x1b[22m\x1b[39m",
+      true,
+      "nested equals expected bytes"
+    );
+
+    // JSON serialization produces a JSON string
+    runner.assertEqual(
+      JSON.stringify(chaining),
+      '"\\u001b[31m\\u001b[1mx\\u001b[22m\\u001b[39m"',
+      "eager JSON is a string"
+    );
+
+    runner.assertEqual(
+      JSON.stringify(nested),
+      '"\\u001b[31m\\u001b[1mx\\u001b[22m\\u001b[39m"',
+      "nested JSON is a string"
+    );
+
+    // Map/Set keys: equal strings refer to the same key
+    const key = "\x1b[31m\x1b[1mx\x1b[22m\x1b[39m";
+    const m = new Map();
+    m.set(chaining, "E");
+    m.set(nested, "N"); // same string key overrides previous value
+    runner.assertEqual(m.get(key), "N", "map stores by string key; last wins");
+    runner.assertEqual(m.size, 1, "map has a single string key");
+
+    runner.assertEqual(m.has(key), true, "map has string key");
   }
 }
 
@@ -836,6 +954,7 @@ function runAllTests() {
   EdgeCaseTests.run(runner);
   ResetFunctionTests.run(runner);
   ReplaceCloseFunctionTests.run(runner);
+  AnsiAuroraLazyAPITests.run(runner);
 
   return runner.printSummary();
 }
