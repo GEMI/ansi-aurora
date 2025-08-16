@@ -4,6 +4,7 @@
   "description": "Ultra-fast ANSI color library for terminal output",
   "main": "index.js",
   "type": "module",
+  "sideEffects": false,
   "scripts": {
     "test": "node tests/unit-test.js",
     "test:all": "node tests/unit-test.js",
