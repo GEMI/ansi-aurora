@@ -1,7 +1,7 @@
 import * as c from './index.js';
 
 console.log('🚀 PERFORMANCE TEST - Current ansi-aurora');
-console.log('=' .repeat(50));
+console.log('='.repeat(50));
 
 const iterations = 1000000;
 
@@ -53,10 +53,10 @@ const end4 = performance.now();
 const opsPerSec4 = Math.round((iterations * 3) / ((end4 - start4) / 1000));
 console.log(`✅ Edge cases: ${opsPerSec4.toLocaleString()} ops/sec`);
 
-console.log('\n' + '=' .repeat(50));
+console.log(`\n${'='.repeat(50)}`);
 console.log('🎯 Performance Summary:');
 console.log(`   Simple colors: ${opsPerSec1.toLocaleString()} ops/sec`);
 console.log(`   Modifiers: ${opsPerSec2.toLocaleString()} ops/sec`);
 console.log(`   Mixed operations: ${opsPerSec3.toLocaleString()} ops/sec`);
 console.log(`   Edge cases: ${opsPerSec4.toLocaleString()} ops/sec`);
-console.log('=' .repeat(50));
+console.log('='.repeat(50));

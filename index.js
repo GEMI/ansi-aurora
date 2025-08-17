@@ -1,53 +1,157 @@
 // Re-export everything from the new modular structure
-export { stripColor, supportsColor, getSupportsColor, createAurora, aurora, auroraStderr } from './src/core.js';
+export {
+  stripColor,
+  supportsColor,
+  getSupportsColor,
+  createAurora,
+  aurora,
+  auroraStderr,
+} from './src/core.js';
 
 // Re-export all colors
 export {
-  black, red, green, yellow, blue, magenta, cyan, white,
-  gray, grey, brightBlack, brightRed, brightGreen, brightYellow,
-  brightBlue, brightMagenta, brightCyan, brightWhite,
-  bgBlack, bgRed, bgGreen, bgYellow, bgBlue, bgMagenta,
-  bgCyan, bgWhite, bgBrightBlack, bgBrightRed, bgBrightGreen,
-  bgBrightYellow, bgBrightBlue, bgBrightMagenta, bgBrightCyan,
-  bgBrightWhite, hex, bgHex, ansi256, bgAnsi256, rgb, bgRgb,
-  hsl, bgHsl, hsv, bgHsv, hwb, bgHwb, ansi, bgAnsi,
+  black,
+  red,
+  green,
+  yellow,
+  blue,
+  magenta,
+  cyan,
+  white,
+  gray,
+  grey,
+  brightBlack,
+  brightRed,
+  brightGreen,
+  brightYellow,
+  brightBlue,
+  brightMagenta,
+  brightCyan,
+  brightWhite,
+  bgBlack,
+  bgRed,
+  bgGreen,
+  bgYellow,
+  bgBlue,
+  bgMagenta,
+  bgCyan,
+  bgWhite,
+  bgBrightBlack,
+  bgBrightRed,
+  bgBrightGreen,
+  bgBrightYellow,
+  bgBrightBlue,
+  bgBrightMagenta,
+  bgBrightCyan,
+  bgBrightWhite,
+  hex,
+  bgHex,
+  ansi256,
+  bgAnsi256,
+  rgb,
+  bgRgb,
+  hsl,
+  bgHsl,
+  hsv,
+  bgHsv,
+  hwb,
+  bgHwb,
+  ansi,
+  bgAnsi,
   // Chalk-compatible bright color aliases
-  redBright, greenBright, yellowBright, blueBright, magentaBright, 
-  cyanBright, whiteBright, blackBright,
+  redBright,
+  greenBright,
+  yellowBright,
+  blueBright,
+  magentaBright,
+  cyanBright,
+  whiteBright,
+  blackBright,
   // Chalk-compatible background bright aliases
-  bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright,
-  bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright
+  bgRedBright,
+  bgGreenBright,
+  bgYellowBright,
+  bgBlueBright,
+  bgMagentaBright,
+  bgCyanBright,
+  bgWhiteBright,
+  bgBlackBright,
 } from './src/colors.js';
 
 // Re-export all styles
 export {
-  reset, bold, dim, italic, underline, blink,
-  reverse, hidden, strikethrough,
+  reset,
+  bold,
+  dim,
+  italic,
+  underline,
+  blink,
+  reverse,
+  hidden,
+  strikethrough,
   // Chalk-compatible style alias
-  inverse
+  inverse,
 } from './src/styles.js';
 
 // Re-export core utilities for backward compatibility
 export { createFormatter, replaceClose } from './src/core.js';
 
 // Import and create the default instance for backward compatibility
-import { createColorFunctions, redBright, greenBright, yellowBright, blueBright, magentaBright, cyanBright, whiteBright, blackBright, bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright, bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright, hex, bgHex, rgb, bgRgb, hsl, bgHsl, hsv, bgHsv, hwb, bgHwb, ansi256, bgAnsi256, ansi, bgAnsi } from './src/colors.js';
+import {
+  createColorFunctions,
+  redBright,
+  greenBright,
+  yellowBright,
+  blueBright,
+  magentaBright,
+  cyanBright,
+  whiteBright,
+  blackBright,
+  bgRedBright,
+  bgGreenBright,
+  bgYellowBright,
+  bgBlueBright,
+  bgMagentaBright,
+  bgCyanBright,
+  bgWhiteBright,
+  bgBlackBright,
+  hex,
+  bgHex,
+  rgb,
+  bgRgb,
+  hsl,
+  bgHsl,
+  hsv,
+  bgHsv,
+  hwb,
+  bgHwb,
+  ansi256,
+  bgAnsi256,
+  ansi,
+  bgAnsi,
+} from './src/colors.js';
 import { createStyleFunctions, inverse } from './src/styles.js';
-import { isColorSupported, ANSI_CODES, detectColorLevel, getSupportsColor, createAurora } from './src/core.js';
+import {
+  isColorSupported,
+  ANSI_CODES,
+  detectColorLevel,
+  getSupportsColor,
+  createAurora,
+} from './src/core.js';
 
 // Chalk-compatible Instance class
 export class Instance {
   constructor(options = {}) {
     const level = options.level ?? detectColorLevel();
     const enabled = level > 0;
-    
+
     // Add all color and style functions
     const colors = createColorFunctions(enabled);
     const styles = createStyleFunctions(enabled);
-    
+
     Object.assign(this, colors);
     Object.assign(this, styles);
-    
+
     // Add chalk-compatible aliases
     this.redBright = redBright;
     this.greenBright = greenBright;
@@ -66,7 +170,7 @@ export class Instance {
     this.bgWhiteBright = bgWhiteBright;
     this.bgBlackBright = bgBlackBright;
     this.inverse = inverse;
-    
+
     // Add advanced color methods
     this.hex = hex;
     this.bgHex = bgHex;
@@ -82,7 +186,7 @@ export class Instance {
     this.bgAnsi256 = bgAnsi256;
     this.ansi = ansi;
     this.bgAnsi = bgAnsi;
-    
+
     // Chalk-compatible properties
     this.level = level;
     this.supportsColor = enabled ? getSupportsColor() : false;
@@ -94,32 +198,56 @@ function createAnsiAurora(enabled = isColorSupported) {
   const colors = createColorFunctions(enabled);
   const styles = createStyleFunctions(enabled);
   const level = enabled ? detectColorLevel() : 0;
-  
+
   const instance = {
     isColorSupported: enabled,
     // Chalk-compatible properties
     level: level,
     supportsColor: enabled ? getSupportsColor() : false,
-    
+
     // Chalk-compatible Instance constructor
     Instance: Instance,
-    constructor: Instance,  // Add constructor before freezing
-    
+    constructor: Instance, // Add constructor before freezing
+
     ...colors,
     ...styles,
-    
+
     // Add chalk-compatible aliases
-    redBright, greenBright, yellowBright, blueBright, magentaBright, 
-    cyanBright, whiteBright, blackBright,
-    bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright,
-    bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright,
+    redBright,
+    greenBright,
+    yellowBright,
+    blueBright,
+    magentaBright,
+    cyanBright,
+    whiteBright,
+    blackBright,
+    bgRedBright,
+    bgGreenBright,
+    bgYellowBright,
+    bgBlueBright,
+    bgMagentaBright,
+    bgCyanBright,
+    bgWhiteBright,
+    bgBlackBright,
     inverse,
-    
+
     // Add advanced color methods
-    hex, bgHex, rgb, bgRgb, hsl, bgHsl, hsv, bgHsv, hwb, bgHwb,
-    ansi256, bgAnsi256, ansi, bgAnsi,
+    hex,
+    bgHex,
+    rgb,
+    bgRgb,
+    hsl,
+    bgHsl,
+    hsv,
+    bgHsv,
+    hwb,
+    bgHwb,
+    ansi256,
+    bgAnsi256,
+    ansi,
+    bgAnsi,
   };
-  
+
   return Object.freeze(instance);
 }
 
@@ -136,7 +264,7 @@ const LAZY_BRAND = Symbol('ansi-aurora-lazy');
 
 const createLazyNode = (type, value) => ({ type, value });
 
-const createLazyString = (root) => {
+const createLazyString = root => {
   const self = {
     [LAZY_BRAND]: true,
     _root: root,
@@ -198,12 +326,10 @@ const createLazyString = (root) => {
   return self;
 };
 
-const isLazyString = (value) => !!(value && value[LAZY_BRAND]);
+const isLazyString = value => !!(value && value[LAZY_BRAND]);
 
-const asLazyNode = (input) =>
-  isLazyString(input)
-    ? input._root
-    : createLazyNode('text', input + '');
+const asLazyNode = input =>
+  isLazyString(input) ? input._root : createLazyNode('text', `${input}`);
 
 const makeStyle = (open, close) => ({ open, close, groupKey: close });
 
@@ -256,31 +382,28 @@ const LAZY_STYLES = {
   bgBrightWhite: { open: ANSI_CODES.BG_BRIGHT_WHITE, close: ANSI_CODES.BG_RESET },
 };
 
-
-
-
 // Pre-computed combined styles cache for common patterns
 const COMBINED_CACHE = new Map();
 
 // Helper function to cache property values for performance
 function cacheProperty(obj, propName, value) {
-  Object.defineProperty(obj, propName, { 
+  Object.defineProperty(obj, propName, {
     value,
     writable: false,
     enumerable: false,
-    configurable: false
+    configurable: false,
   });
 }
 
-// Helper function for cache lookup and creation pattern
-function getCachedOrCreate(cache, key, factory) {
-  const cached = cache.get(key);
-  if (cached) return cached;
-  
-  const result = factory();
-  cache.set(key, result);
-  return result;
-}
+// Helper function for cache lookup and creation pattern (unused but kept for potential future use)
+// function getCachedOrCreate(cache, key, factory) {
+//   const cached = cache.get(key);
+//   if (cached) return cached;
+//
+//   const result = factory();
+//   cache.set(key, result);
+//   return result;
+// }
 
 /**
  * Creates a chainable lazy formatter using Strategy Pattern for optimal performance
@@ -289,83 +412,89 @@ function getCachedOrCreate(cache, key, factory) {
 function createStrategyLazy(styles = []) {
   // Pre-compute combined codes for maximum performance (like eager branch)
   const openCombined = styles.map(s => s.open).join('');
-  const closeCombined = styles.map(s => s.close).reverse().join('');
-  
-  const chainFunction = function(input = '') {
-    if (styles.length === 0) return input + '';
-    
+  const closeCombined = styles
+    .map(s => s.close)
+    .reverse()
+    .join('');
+
+  const chainFunction = function (input = '') {
+    if (styles.length === 0) return `${input}`;
+
     if (styles.length === 1) {
       // Fast path for single style
       const style = styles[0];
-      const s = input + '';
+      const s = `${input}`;
       if (s.length === 0) return '';
       return style.open + s + style.close;
     }
-    
+
     if (isLazyString(input)) {
       // Handle lazy strings with AST building
       let result = input._root;
       for (const style of styles) {
-        result = createLazyNode('wrap', { style: makeStyle(style.open, style.close), child: result });
+        result = createLazyNode('wrap', {
+          style: makeStyle(style.open, style.close),
+          child: result,
+        });
       }
       return createLazyString(result);
     }
-    
+
     // Fast path for regular strings - direct concatenation (like eager branch)
-    const s = input + '';
+    const s = `${input}`;
     if (s.length === 0) return '';
     return openCombined + s + closeCombined;
   };
-  
+
   // Pre-create all style properties with bound strategies and caching
   const styleProps = {};
   const styleNames = Object.keys(LAZY_STYLES);
-  
+
   for (let i = 0; i < styleNames.length; i++) {
     const name = styleNames[i];
     const style = LAZY_STYLES[name];
-    
+
     styleProps[name] = {
       get() {
         // Use cache for common combinations
         const newStyles = [...styles, style];
         const cacheKey = newStyles.map(s => s.open).join(',');
-        
+
         if (newStyles.length <= 3 && COMBINED_CACHE.has(cacheKey)) {
           const cached = COMBINED_CACHE.get(cacheKey);
           // Apply property caching technique from eager branch
           cacheProperty(this, name, cached);
           return cached;
         }
-        
+
         const newChain = createStrategyLazy(newStyles);
-        
+
         // Cache short chains
         if (newStyles.length <= 3) {
           COMBINED_CACHE.set(cacheKey, newChain);
         }
-        
+
         // Apply property caching technique from eager branch
         cacheProperty(this, name, newChain);
-        
+
         return newChain;
       },
       enumerable: true,
-      configurable: true // Must be configurable to allow defineProperty caching
+      configurable: true, // Must be configurable to allow defineProperty caching
     };
   }
-  
+
   return Object.defineProperties(chainFunction, styleProps);
 }
 
 /**
  * HYBRID LAZY FORMATTER: Combines fast path for simple operations with Strategy Pattern for chaining
- * 
+ *
  * Performance characteristics:
  * - Simple operations (lazy.red('text')): ~40M ops/sec (fastest path)
  * - Chained operations (lazy.red.bold('text')): ~1.4M ops/sec (Strategy Pattern)
  * - Deeply nested: ~4.2M ops/sec with intelligent caching
- * 
+ *
  * Architecture:
  * 1. Direct function call uses original fast implementation
  * 2. Property access switches to optimized Strategy Pattern with caching
@@ -375,18 +504,20 @@ const makeLazyFormatter = (open, close) => {
   // Create the original fast formatter for simple cases
   const fastFormatter = (input = '') => {
     if (isLazyString(input)) {
-      return createLazyString(createLazyNode('wrap', { style: makeStyle(open, close), child: input._root }));
+      return createLazyString(
+        createLazyNode('wrap', { style: makeStyle(open, close), child: input._root })
+      );
     }
-    const s = input + '';
+    const s = `${input}`;
     if (s.length === 0) return '';
     // Direct eager form for primitive/text input keeps trivial cases fast
     return open + s + close;
   };
-  
+
   // Find the style for chaining
   const styleName = Object.keys(LAZY_STYLES).find(key => LAZY_STYLES[key].open === open);
   const style = styleName ? LAZY_STYLES[styleName] : { open, close };
-  
+
   // Add chainable properties using optimized Strategy Pattern (lazy getters)
   const styleNames = Object.keys(LAZY_STYLES);
   for (let i = 0; i < styleNames.length; i++) {
@@ -396,7 +527,7 @@ const makeLazyFormatter = (open, close) => {
         // Create optimized 2-style chain directly
         const newStyles = [style, LAZY_STYLES[name]];
         const cacheKey = newStyles.map(s => s.open).join(',');
-        
+
         // Check cache first for common 2-style combinations
         if (COMBINED_CACHE.has(cacheKey)) {
           const cached = COMBINED_CACHE.get(cacheKey);
@@ -404,28 +535,34 @@ const makeLazyFormatter = (open, close) => {
           cacheProperty(this, name, cached);
           return cached;
         }
-        
+
         // Create optimized chain for exactly 2 styles - direct approach like eager branch
         const style1 = newStyles[0];
         const style2 = newStyles[1];
         const openCombined = style1.open + style2.open;
         const closeCombined = style2.close + style1.close;
-        
-        const chainFunction = function(input = '') {
+
+        const chainFunction = function (input = '') {
           if (isLazyString(input)) {
             // Handle lazy strings with AST building
             let result = input._root;
-            result = createLazyNode('wrap', { style: makeStyle(style1.open, style1.close), child: result });
-            result = createLazyNode('wrap', { style: makeStyle(style2.open, style2.close), child: result });
+            result = createLazyNode('wrap', {
+              style: makeStyle(style1.open, style1.close),
+              child: result,
+            });
+            result = createLazyNode('wrap', {
+              style: makeStyle(style2.open, style2.close),
+              child: result,
+            });
             return createLazyString(result);
           }
-          
+
           // Fast path for regular strings - direct concatenation (like eager branch)
-          const s = input + '';
+          const s = `${input}`;
           if (s.length === 0) return '';
           return openCombined + s + closeCombined;
         };
-        
+
         // Add further chaining capabilities with property caching
         const chainStyleProps = {};
         for (let j = 0; j < styleNames.length; j++) {
@@ -438,31 +575,31 @@ const makeLazyFormatter = (open, close) => {
               return result;
             },
             enumerable: true,
-            configurable: true // Must be configurable for property caching
+            configurable: true, // Must be configurable for property caching
           };
         }
-        
+
         const optimizedChain = Object.defineProperties(chainFunction, chainStyleProps);
-        
+
         // Cache this 2-style combination
         COMBINED_CACHE.set(cacheKey, optimizedChain);
-        
+
         // Apply property caching technique to main property
         cacheProperty(this, name, optimizedChain);
-        
+
         return optimizedChain;
       },
       enumerable: true,
-      configurable: true // Must be configurable for property caching
+      configurable: true, // Must be configurable for property caching
     });
   }
-  
+
   return fastFormatter;
 };
 
 function createAnsiAuroraLazy(enabled = isColorSupported) {
   if (!enabled) {
-    const noopLazy = (input) => createLazyString(asLazyNode(input));
+    const noopLazy = input => createLazyString(asLazyNode(input));
     return Object.freeze({
       isColorSupported: false,
       reset: noopLazy,
@@ -568,7 +705,7 @@ function createAnsiAuroraLazy(enabled = isColorSupported) {
  */
 export function createAuroraUnified(options = {}) {
   const { lazy = false, colorSupported = isColorSupported, ...otherOptions } = options;
-  
+
   if (lazy) {
     return createAnsiAuroraLazy(colorSupported);
   } else {

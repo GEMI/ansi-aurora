@@ -1,4 +1,4 @@
-import { isColorSupported, noop, makeChainFrom, CHAIN_PROTO, createFastFormatter, ANSI_CODES, formatter } from "./core.js";
+import { isColorSupported, noop, CHAIN_PROTO, ANSI_CODES, formatter } from './core.js';
 
 function createColorFunctions(enabled = isColorSupported) {
   if (!enabled) {
@@ -55,25 +55,25 @@ function createColorFunctions(enabled = isColorSupported) {
         }
         return smartFn(result);
       }
-      
-      const str = input + "";
-      if (str.length === 0) return "";
-      
+
+      const str = `${input}`;
+      if (str.length === 0) return '';
+
       // Check if string contains ANSI codes - if not, use fast path
       const hasAnsi = str.indexOf('\x1b') !== -1;
       if (!hasAnsi) {
         // Fast path: no nested ANSI codes
         return open + str + close;
       }
-      
+
       // Nested path: use full formatter logic for correctness
       return formatter(input, open, close, open);
     };
-    
+
     // Add needed properties for chainable functionality
     smartFn._aaStyles = [styleName];
     smartFn._aaPerLineReopen = false;
-    
+
     // Add chainable properties for complex cases: red.bold('text')
     return Object.setPrototypeOf(smartFn, CHAIN_PROTO);
   };
@@ -97,7 +97,11 @@ function createColorFunctions(enabled = isColorSupported) {
     brightGreen: createHybridColor(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET, 'brightGreen'),
     brightYellow: createHybridColor(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET, 'brightYellow'),
     brightBlue: createHybridColor(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET, 'brightBlue'),
-    brightMagenta: createHybridColor(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET, 'brightMagenta'),
+    brightMagenta: createHybridColor(
+      ANSI_CODES.BRIGHT_MAGENTA,
+      ANSI_CODES.FG_RESET,
+      'brightMagenta'
+    ),
     brightCyan: createHybridColor(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET, 'brightCyan'),
     brightWhite: createHybridColor(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET, 'brightWhite'),
 
@@ -112,14 +116,34 @@ function createColorFunctions(enabled = isColorSupported) {
     bgWhite: createHybridColor(ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET, 'bgWhite'),
 
     // Bright background colors (hot path optimized)
-    bgBrightBlack: createHybridColor(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET, 'bgBrightBlack'),
+    bgBrightBlack: createHybridColor(
+      ANSI_CODES.BG_BRIGHT_BLACK,
+      ANSI_CODES.BG_RESET,
+      'bgBrightBlack'
+    ),
     bgBrightRed: createHybridColor(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET, 'bgBrightRed'),
-    bgBrightGreen: createHybridColor(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET, 'bgBrightGreen'),
-    bgBrightYellow: createHybridColor(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET, 'bgBrightYellow'),
+    bgBrightGreen: createHybridColor(
+      ANSI_CODES.BG_BRIGHT_GREEN,
+      ANSI_CODES.BG_RESET,
+      'bgBrightGreen'
+    ),
+    bgBrightYellow: createHybridColor(
+      ANSI_CODES.BG_BRIGHT_YELLOW,
+      ANSI_CODES.BG_RESET,
+      'bgBrightYellow'
+    ),
     bgBrightBlue: createHybridColor(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, 'bgBrightBlue'),
-    bgBrightMagenta: createHybridColor(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET, 'bgBrightMagenta'),
+    bgBrightMagenta: createHybridColor(
+      ANSI_CODES.BG_BRIGHT_MAGENTA,
+      ANSI_CODES.BG_RESET,
+      'bgBrightMagenta'
+    ),
     bgBrightCyan: createHybridColor(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET, 'bgBrightCyan'),
-    bgBrightWhite: createHybridColor(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, 'bgBrightWhite'),
+    bgBrightWhite: createHybridColor(
+      ANSI_CODES.BG_BRIGHT_WHITE,
+      ANSI_CODES.BG_RESET,
+      'bgBrightWhite'
+    ),
   });
 }
 
@@ -173,11 +197,11 @@ export const cyanBright = brightCyan;
 export const whiteBright = brightWhite;
 export const blackBright = brightBlack;
 
-// Chalk-compatible background bright aliases  
+// Chalk-compatible background bright aliases
 export const bgRedBright = bgBrightRed;
 export const bgGreenBright = bgBrightGreen;
 export const bgYellowBright = bgBrightYellow;
-export const bgBlueBright = bgBrightBlue;  // Alias for chalk compatibility
+export const bgBlueBright = bgBrightBlue; // Alias for chalk compatibility
 export const bgMagentaBright = bgBrightMagenta;
 export const bgCyanBright = bgBrightCyan;
 export const bgWhiteBright = bgBrightWhite;
@@ -190,46 +214,36 @@ export const ansi256 = CHAIN_PROTO.ansi256.bind({ _aaStyles: [] });
 export const bgAnsi256 = CHAIN_PROTO.bgAnsi256.bind({ _aaStyles: [] });
 
 // Export dynamic color helpers
-export const rgb = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "rgb"
-)?.get?.call({ _aaStyles: [] });
-export const bgRgb = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "bgRgb"
-)?.get?.call({ _aaStyles: [] });
-export const hsl = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "hsl"
-)?.get?.call({ _aaStyles: [] });
-export const bgHsl = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "bgHsl"
-)?.get?.call({ _aaStyles: [] });
-export const hsv = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "hsv"
-)?.get?.call({ _aaStyles: [] });
-export const bgHsv = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "bgHsv"
-)?.get?.call({ _aaStyles: [] });
-export const hwb = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "hwb"
-)?.get?.call({ _aaStyles: [] });
-export const bgHwb = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "bgHwb"
-)?.get?.call({ _aaStyles: [] });
-export const ansi = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "ansi"
-)?.get?.call({ _aaStyles: [] });
-export const bgAnsi = Object.getOwnPropertyDescriptor(
-  CHAIN_PROTO,
-  "bgAnsi"
-)?.get?.call({ _aaStyles: [] });
+export const rgb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'rgb')?.get?.call({
+  _aaStyles: [],
+});
+export const bgRgb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgRgb')?.get?.call({
+  _aaStyles: [],
+});
+export const hsl = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hsl')?.get?.call({
+  _aaStyles: [],
+});
+export const bgHsl = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHsl')?.get?.call({
+  _aaStyles: [],
+});
+export const hsv = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hsv')?.get?.call({
+  _aaStyles: [],
+});
+export const bgHsv = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHsv')?.get?.call({
+  _aaStyles: [],
+});
+export const hwb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'hwb')?.get?.call({
+  _aaStyles: [],
+});
+export const bgHwb = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgHwb')?.get?.call({
+  _aaStyles: [],
+});
+export const ansi = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'ansi')?.get?.call({
+  _aaStyles: [],
+});
+export const bgAnsi = Object.getOwnPropertyDescriptor(CHAIN_PROTO, 'bgAnsi')?.get?.call({
+  _aaStyles: [],
+});
 
 // Export the factory function for custom instances
 export { createColorFunctions };
