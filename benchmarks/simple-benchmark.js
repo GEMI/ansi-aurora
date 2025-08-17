@@ -59,13 +59,12 @@ new bench.Suite("Simple Chained Test nested")
   .on("complete", () => console.log("\n"))
   .run();
 
-new bench.Suite("Simple Chained Test")
+new bench.Suite("Deeply nested test")
   .add("ansi-aurora (eager)", () => deeplyNested(eager))
   .add("ansi-aurora (lazy)", () => deeplyNested(lazy))
-  .add("colorette   ", () => deeplyNested(colorette))
   .add("chalk       ", () => deeplyNested(chalk))
 
-  .on("start", () => console.log("\nStarting: Simple Chained Test"))
+  .on("start", () => console.log("\nStarting: Deeply nested test"))
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
