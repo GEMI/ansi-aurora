@@ -45,8 +45,17 @@ function createColorFunctions(enabled = isColorSupported) {
 
   // Use smart formatter that handles both hot path and nesting correctly
   const createHybridColor = (open, close, styleName) => {
-    // Smart formatter: fast for simple strings, correct for nested ANSI codes
-    const smartFn = (input) => {
+    // Smart formatter: fast for simple strings, correct for nested ANSI codes, supports tagged templates
+    const smartFn = (input, ...values) => {
+      // Handle tagged template literals (chalk-style)
+      if (Array.isArray(input) && input.raw) {
+        let result = input[0];
+        for (let i = 1; i < input.length; i++) {
+          result += (values[i - 1] ?? '') + input[i];
+        }
+        return smartFn(result);
+      }
+      
       const str = input + "";
       if (str.length === 0) return "";
       
@@ -107,7 +116,7 @@ function createColorFunctions(enabled = isColorSupported) {
     bgBrightRed: createHybridColor(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET, 'bgBrightRed'),
     bgBrightGreen: createHybridColor(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET, 'bgBrightGreen'),
     bgBrightYellow: createHybridColor(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET, 'bgBrightYellow'),
-    bgBlueBright: createHybridColor(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, 'bgBlueBright'),
+    bgBrightBlue: createHybridColor(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, 'bgBrightBlue'),
     bgBrightMagenta: createHybridColor(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET, 'bgBrightMagenta'),
     bgBrightCyan: createHybridColor(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET, 'bgBrightCyan'),
     bgBrightWhite: createHybridColor(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, 'bgBrightWhite'),
@@ -148,11 +157,31 @@ export const {
   bgBrightRed,
   bgBrightGreen,
   bgBrightYellow,
-  bgBlueBright,
+  bgBrightBlue,
   bgBrightMagenta,
   bgBrightCyan,
   bgBrightWhite,
 } = colorFunctions;
+
+// Chalk-compatible bright color aliases
+export const redBright = brightRed;
+export const greenBright = brightGreen;
+export const yellowBright = brightYellow;
+export const blueBright = brightBlue;
+export const magentaBright = brightMagenta;
+export const cyanBright = brightCyan;
+export const whiteBright = brightWhite;
+export const blackBright = brightBlack;
+
+// Chalk-compatible background bright aliases  
+export const bgRedBright = bgBrightRed;
+export const bgGreenBright = bgBrightGreen;
+export const bgYellowBright = bgBrightYellow;
+export const bgBlueBright = bgBrightBlue;  // Alias for chalk compatibility
+export const bgMagentaBright = bgBrightMagenta;
+export const bgCyanBright = bgBrightCyan;
+export const bgWhiteBright = bgBrightWhite;
+export const bgBlackBright = bgBrightBlack;
 
 // Export dynamic color helpers by binding to chain proto root
 export const hex = CHAIN_PROTO.hex.bind({ _aaStyles: [] });

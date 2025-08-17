@@ -612,8 +612,16 @@ function makeChainFrom(styleKeys, perLineReopen = false) {
   const replacers = metas.map((m) => [m.close, m.replace || m.open]);
 
   function chainFormatter(input) {
+    // Handle tagged template literals (chalk-style)
+    if (Array.isArray(input) && input.raw) {
+      let result = input[0];
+      for (let i = 1; i < input.length; i++) {
+        result += (arguments[i] ?? '') + input[i];
+      }
+      input = result;
+    }
     // Varargs join for chalk-compat: join with space when multiple args
-    if (arguments.length > 1) {
+    else if (arguments.length > 1) {
       let combined = "";
       for (let i = 0; i < arguments.length; i++) {
         if (i) combined += " ";

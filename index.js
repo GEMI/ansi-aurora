@@ -8,38 +8,124 @@ export {
   brightBlue, brightMagenta, brightCyan, brightWhite,
   bgBlack, bgRed, bgGreen, bgYellow, bgBlue, bgMagenta,
   bgCyan, bgWhite, bgBrightBlack, bgBrightRed, bgBrightGreen,
-  bgBrightYellow, bgBlueBright, bgBrightMagenta, bgBrightCyan,
+  bgBrightYellow, bgBrightBlue, bgBrightMagenta, bgBrightCyan,
   bgBrightWhite, hex, bgHex, ansi256, bgAnsi256, rgb, bgRgb,
-  hsl, bgHsl, hsv, bgHsv, hwb, bgHwb, ansi, bgAnsi
+  hsl, bgHsl, hsv, bgHsv, hwb, bgHwb, ansi, bgAnsi,
+  // Chalk-compatible bright color aliases
+  redBright, greenBright, yellowBright, blueBright, magentaBright, 
+  cyanBright, whiteBright, blackBright,
+  // Chalk-compatible background bright aliases
+  bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright,
+  bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright
 } from './src/colors.js';
 
 // Re-export all styles
 export {
   reset, bold, dim, italic, underline, blink,
-  reverse, hidden, strikethrough
+  reverse, hidden, strikethrough,
+  // Chalk-compatible style alias
+  inverse
 } from './src/styles.js';
 
 // Re-export core utilities for backward compatibility
 export { createFormatter, replaceClose } from './src/core.js';
 
 // Import and create the default instance for backward compatibility
-import { createColorFunctions } from './src/colors.js';
-import { createStyleFunctions } from './src/styles.js';
-import { isColorSupported, ANSI_CODES } from './src/core.js';
+import { createColorFunctions, redBright, greenBright, yellowBright, blueBright, magentaBright, cyanBright, whiteBright, blackBright, bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright, bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright, hex, bgHex, rgb, bgRgb, hsl, bgHsl, hsv, bgHsv, hwb, bgHwb, ansi256, bgAnsi256, ansi, bgAnsi } from './src/colors.js';
+import { createStyleFunctions, inverse } from './src/styles.js';
+import { isColorSupported, ANSI_CODES, detectColorLevel, getSupportsColor, createAurora } from './src/core.js';
+
+// Chalk-compatible Instance class
+export class Instance {
+  constructor(options = {}) {
+    const level = options.level ?? detectColorLevel();
+    const enabled = level > 0;
+    
+    // Add all color and style functions
+    const colors = createColorFunctions(enabled);
+    const styles = createStyleFunctions(enabled);
+    
+    Object.assign(this, colors);
+    Object.assign(this, styles);
+    
+    // Add chalk-compatible aliases
+    this.redBright = redBright;
+    this.greenBright = greenBright;
+    this.yellowBright = yellowBright;
+    this.blueBright = blueBright;
+    this.magentaBright = magentaBright;
+    this.cyanBright = cyanBright;
+    this.whiteBright = whiteBright;
+    this.blackBright = blackBright;
+    this.bgRedBright = bgRedBright;
+    this.bgGreenBright = bgGreenBright;
+    this.bgYellowBright = bgYellowBright;
+    this.bgBlueBright = bgBlueBright;
+    this.bgMagentaBright = bgMagentaBright;
+    this.bgCyanBright = bgCyanBright;
+    this.bgWhiteBright = bgWhiteBright;
+    this.bgBlackBright = bgBlackBright;
+    this.inverse = inverse;
+    
+    // Add advanced color methods
+    this.hex = hex;
+    this.bgHex = bgHex;
+    this.rgb = rgb;
+    this.bgRgb = bgRgb;
+    this.hsl = hsl;
+    this.bgHsl = bgHsl;
+    this.hsv = hsv;
+    this.bgHsv = bgHsv;
+    this.hwb = hwb;
+    this.bgHwb = bgHwb;
+    this.ansi256 = ansi256;
+    this.bgAnsi256 = bgAnsi256;
+    this.ansi = ansi;
+    this.bgAnsi = bgAnsi;
+    
+    // Chalk-compatible properties
+    this.level = level;
+    this.supportsColor = enabled ? getSupportsColor() : false;
+    this.isColorSupported = enabled;
+  }
+}
 
 function createAnsiAurora(enabled = isColorSupported) {
   const colors = createColorFunctions(enabled);
   const styles = createStyleFunctions(enabled);
+  const level = enabled ? detectColorLevel() : 0;
   
-  return Object.freeze({
+  const instance = {
     isColorSupported: enabled,
+    // Chalk-compatible properties
+    level: level,
+    supportsColor: enabled ? getSupportsColor() : false,
+    
+    // Chalk-compatible Instance constructor
+    Instance: Instance,
+    constructor: Instance,  // Add constructor before freezing
+    
     ...colors,
     ...styles,
-  });
+    
+    // Add chalk-compatible aliases
+    redBright, greenBright, yellowBright, blueBright, magentaBright, 
+    cyanBright, whiteBright, blackBright,
+    bgRedBright, bgGreenBright, bgYellowBright, bgBlueBright,
+    bgMagentaBright, bgCyanBright, bgWhiteBright, bgBlackBright,
+    inverse,
+    
+    // Add advanced color methods
+    hex, bgHex, rgb, bgRgb, hsl, bgHsl, hsv, bgHsv, hwb, bgHwb,
+    ansi256, bgAnsi256, ansi, bgAnsi,
+  };
+  
+  return Object.freeze(instance);
 }
 
-const ansiAuroraFixed = createAnsiAurora();
-export default ansiAuroraFixed;
+const ansiAurora = createAnsiAurora();
+
+export default ansiAurora;
 
 // Legacy exports for backward compatibility
 export { createAnsiAurora };

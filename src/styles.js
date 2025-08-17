@@ -46,4 +46,7 @@ export const {
   strikethrough,
 } = styleFunctions;
 
+// Chalk-compatible style alias
+export const inverse = reverse;
+
 export { createStyleFunctions };
