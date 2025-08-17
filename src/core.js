@@ -563,6 +563,26 @@ const STYLE_META = {
 
 const CHAIN_PROTO = {};
 
+// Helper function to cache property values for performance
+function cacheProperty(obj, propName, value) {
+  Object.defineProperty(obj, propName, { 
+    value,
+    writable: false,
+    enumerable: false,
+    configurable: false
+  });
+}
+
+// Helper function for cache lookup and creation pattern
+function getCachedOrCreate(cache, key, factory) {
+  const cached = cache.get(key);
+  if (cached) return cached;
+  
+  const result = factory();
+  cache.set(key, result);
+  return result;
+}
+
 function makeChainFrom(styleKeys, perLineReopen = false) {
   const metas = styleKeys.map((k) =>
     typeof k === "string" ? STYLE_META[k] : k
@@ -621,126 +641,60 @@ for (const key of Object.keys(STYLE_META)) {
       const cached = makeChainFrom(base.concat(key), perLine);
       
       // Cache the result directly on this object (Chalk's approach)
-      Object.defineProperty(this, key, { 
-        value: cached,
-        writable: false,
-        enumerable: false,
-        configurable: false
-      });
+      cacheProperty(this, key, cached);
       
       return cached;
     },
   });
 }
 
+// Helper function to create cached dynamic color functions
+function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
+  return {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function dynamicColorFn(value) {
+        const base = self && self._aaStyles ? self._aaStyles : [];
+        const level = self && typeof self._aaLevel === "number" ? self._aaLevel : detectColorLevel();
+        const processedValue = valueProcessor(value);
+        const meta = metaGenerator(isBg, processedValue, level);
+        const key = cacheKey(name, processedValue.toString(), isBg, level, base);
+        
+        return getCachedOrCreate(DYNAMIC_CACHE, key, () => 
+          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
+        );
+      };
+    },
+  };
+}
+
 // Expose dynamic color methods via chain prototype
 Object.defineProperties(CHAIN_PROTO, {
-  hex: {
-    enumerable: false,
-    get() {
-      const self = this;
-      return function hexFn(color) {
-        const base = self && self._aaStyles ? self._aaStyles : [];
-        const rgb = parseHexColor(color) || [255, 255, 255];
-        const level =
-          self && typeof self._aaLevel === "number"
-            ? self._aaLevel
-            : detectColorLevel();
-        const meta = metaFromRgb(false, rgb[0], rgb[1], rgb[2], level);
-        const key = cacheKey(
-          "hex",
-          `${rgb[0]},${rgb[1]},${rgb[2]}`,
-          false,
-          level,
-          base
-        );
-        const cached = DYNAMIC_CACHE.get(key);
-        if (cached) return cached;
-        const fn = makeChainFrom(
-          base.concat(meta),
-          !!(self && self._aaPerLineReopen)
-        );
-        DYNAMIC_CACHE.set(key, fn);
-        return fn;
-      };
-    },
-  },
-  bgHex: {
-    enumerable: false,
-    get() {
-      const self = this;
-      return function bgHexFn(color) {
-        const base = self && self._aaStyles ? self._aaStyles : [];
-        const rgb = parseHexColor(color) || [255, 255, 255];
-        const level =
-          self && typeof self._aaLevel === "number"
-            ? self._aaLevel
-            : detectColorLevel();
-        const meta = metaFromRgb(true, rgb[0], rgb[1], rgb[2], level);
-        const key = cacheKey(
-          "bgHex",
-          `${rgb[0]},${rgb[1]},${rgb[2]}`,
-          true,
-          level,
-          base
-        );
-        const cached = DYNAMIC_CACHE.get(key);
-        if (cached) return cached;
-        const fn = makeChainFrom(
-          base.concat(meta),
-          !!(self && self._aaPerLineReopen)
-        );
-        DYNAMIC_CACHE.set(key, fn);
-        return fn;
-      };
-    },
-  },
-  ansi256: {
-    enumerable: false,
-    get() {
-      const self = this;
-      return function ansi256Fn(n) {
-        const base = self && self._aaStyles ? self._aaStyles : [];
-        const level =
-          self && typeof self._aaLevel === "number"
-            ? self._aaLevel
-            : detectColorLevel();
-        const meta = metaFromAnsi256(false, n | 0, level);
-        const key = cacheKey("ansi256", n | 0, false, level, base);
-        const cached = DYNAMIC_CACHE.get(key);
-        if (cached) return cached;
-        const fn = makeChainFrom(
-          base.concat(meta),
-          !!(self && self._aaPerLineReopen)
-        );
-        DYNAMIC_CACHE.set(key, fn);
-        return fn;
-      };
-    },
-  },
-  bgAnsi256: {
-    enumerable: false,
-    get() {
-      const self = this;
-      return function bgAnsi256Fn(n) {
-        const base = self && self._aaStyles ? self._aaStyles : [];
-        const level =
-          self && typeof self._aaLevel === "number"
-            ? self._aaLevel
-            : detectColorLevel();
-        const meta = metaFromAnsi256(true, n | 0, level);
-        const key = cacheKey("bgAnsi256", n | 0, true, level, base);
-        const cached = DYNAMIC_CACHE.get(key);
-        if (cached) return cached;
-        const fn = makeChainFrom(
-          base.concat(meta),
-          !!(self && self._aaPerLineReopen)
-        );
-        DYNAMIC_CACHE.set(key, fn);
-        return fn;
-      };
-    },
-  },
+  hex: createCachedColorFunction(
+    "hex", 
+    (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level),
+    (color) => parseHexColor(color) || [255, 255, 255],
+    false
+  ),
+  bgHex: createCachedColorFunction(
+    "bgHex",
+    (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level),
+    (color) => parseHexColor(color) || [255, 255, 255],
+    true
+  ),
+  ansi256: createCachedColorFunction(
+    "ansi256",
+    (isBg, n, level) => metaFromAnsi256(isBg, n, level),
+    (n) => n | 0,
+    false
+  ),
+  bgAnsi256: createCachedColorFunction(
+    "bgAnsi256", 
+    (isBg, n, level) => metaFromAnsi256(isBg, n, level),
+    (n) => n | 0,
+    true
+  ),
 });
 
 // Additional dynamic color builders and simple color space conversions
@@ -868,60 +822,29 @@ installDynamicBuilder("bgHsv", (h, s, v) => hsvToRgb(h, s, v), true);
 installDynamicBuilder("hwb", (h, w, b) => hwbToRgb(h, w, b), false);
 installDynamicBuilder("bgHwb", (h, w, b) => hwbToRgb(h, w, b), true);
 
-Object.defineProperty(CHAIN_PROTO, "ansi", {
-  enumerable: false,
-  get() {
-    const self = this;
-    return function ansi(n) {
-      const base = self && self._aaStyles ? self._aaStyles : [];
-      const idx = (n | 0) % 16;
-      const palette = BASIC_FG[idx];
-      const meta = { open: palette[0], close: palette[1], replace: palette[0] };
-      const key = cacheKey(
-        "ansi",
-        idx,
-        false,
-        (self && self._aaLevel) || 1,
-        base
-      );
-      const cached = DYNAMIC_CACHE.get(key);
-      if (cached) return cached;
-      const fn = makeChainFrom(
-        base.concat(meta),
-        !!(self && self._aaPerLineReopen)
-      );
-      DYNAMIC_CACHE.set(key, fn);
-      return fn;
-    };
-  },
-});
-Object.defineProperty(CHAIN_PROTO, "bgAnsi", {
-  enumerable: false,
-  get() {
-    const self = this;
-    return function bgAnsi(n) {
-      const base = self && self._aaStyles ? self._aaStyles : [];
-      const idx = (n | 0) % 16;
-      const palette = BASIC_BG[idx];
-      const meta = { open: palette[0], close: palette[1], replace: palette[0] };
-      const key = cacheKey(
-        "bgAnsi",
-        idx,
-        true,
-        (self && self._aaLevel) || 1,
-        base
-      );
-      const cached = DYNAMIC_CACHE.get(key);
-      if (cached) return cached;
-      const fn = makeChainFrom(
-        base.concat(meta),
-        !!(self && self._aaPerLineReopen)
-      );
-      DYNAMIC_CACHE.set(key, fn);
-      return fn;
-    };
-  },
-});
+// Helper function for basic ANSI color functions
+function createBasicAnsiFunction(name, palette, isBg) {
+  return {
+    enumerable: false,
+    get() {
+      const self = this;
+      return function ansiColorFn(n) {
+        const base = self && self._aaStyles ? self._aaStyles : [];
+        const idx = (n | 0) % 16;
+        const paletteEntry = palette[idx];
+        const meta = { open: paletteEntry[0], close: paletteEntry[1], replace: paletteEntry[0] };
+        const key = cacheKey(name, idx, isBg, (self && self._aaLevel) || 1, base);
+        
+        return getCachedOrCreate(DYNAMIC_CACHE, key, () => 
+          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
+        );
+      };
+    },
+  };
+}
+
+Object.defineProperty(CHAIN_PROTO, "ansi", createBasicAnsiFunction("ansi", BASIC_FG, false));
+Object.defineProperty(CHAIN_PROTO, "bgAnsi", createBasicAnsiFunction("bgAnsi", BASIC_BG, true));
 
 // Callable root factory with getters and instance-level options
 export function createAurora(options = {}) {
