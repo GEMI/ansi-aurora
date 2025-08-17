@@ -246,7 +246,15 @@ function createStrategyLazy(styles = []) {
         const cacheKey = newStyles.map(s => s.open).join(',');
         
         if (newStyles.length <= 3 && COMBINED_CACHE.has(cacheKey)) {
-          return COMBINED_CACHE.get(cacheKey);
+          const cached = COMBINED_CACHE.get(cacheKey);
+          // Apply property caching technique from eager branch
+          Object.defineProperty(this, name, { 
+            value: cached,
+            writable: false,
+            enumerable: false,
+            configurable: false
+          });
+          return cached;
         }
         
         const newChain = createStrategyLazy(newStyles);
@@ -256,9 +264,18 @@ function createStrategyLazy(styles = []) {
           COMBINED_CACHE.set(cacheKey, newChain);
         }
         
+        // Apply property caching technique from eager branch
+        Object.defineProperty(this, name, { 
+          value: newChain,
+          writable: false,
+          enumerable: false,
+          configurable: false
+        });
+        
         return newChain;
       },
-      enumerable: true
+      enumerable: true,
+      configurable: true // Must be configurable to allow defineProperty caching
     };
   }
   
@@ -306,7 +323,15 @@ const makeLazyFormatter = (open, close) => {
         
         // Check cache first for common 2-style combinations
         if (COMBINED_CACHE.has(cacheKey)) {
-          return COMBINED_CACHE.get(cacheKey);
+          const cached = COMBINED_CACHE.get(cacheKey);
+          // Apply property caching technique from eager branch
+          Object.defineProperty(this, name, { 
+            value: cached,
+            writable: false,
+            enumerable: false,
+            configurable: false
+          });
+          return cached;
         }
         
         // Create optimized chain for exactly 2 styles
@@ -314,15 +339,24 @@ const makeLazyFormatter = (open, close) => {
           return MultiStyleStrategy.execute(newStyles, input);
         };
         
-        // Add further chaining capabilities
+        // Add further chaining capabilities with property caching
         const chainStyleProps = {};
         for (let j = 0; j < styleNames.length; j++) {
           const nextName = styleNames[j];
           chainStyleProps[nextName] = {
             get() {
-              return createStrategyLazy([...newStyles, LAZY_STYLES[nextName]]);
+              const result = createStrategyLazy([...newStyles, LAZY_STYLES[nextName]]);
+              // Apply property caching technique
+              Object.defineProperty(this, nextName, { 
+                value: result,
+                writable: false,
+                enumerable: false,
+                configurable: false
+              });
+              return result;
             },
-            enumerable: true
+            enumerable: true,
+            configurable: true // Must be configurable for property caching
           };
         }
         
@@ -331,10 +365,18 @@ const makeLazyFormatter = (open, close) => {
         // Cache this 2-style combination
         COMBINED_CACHE.set(cacheKey, optimizedChain);
         
+        // Apply property caching technique to main property
+        Object.defineProperty(this, name, { 
+          value: optimizedChain,
+          writable: false,
+          enumerable: false,
+          configurable: false
+        });
+        
         return optimizedChain;
       },
       enumerable: true,
-      configurable: false
+      configurable: true // Must be configurable for property caching
     });
   }
   

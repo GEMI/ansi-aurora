@@ -614,11 +614,21 @@ function makeChainFrom(styleKeys, perLineReopen = false) {
 for (const key of Object.keys(STYLE_META)) {
   Object.defineProperty(CHAIN_PROTO, key, {
     enumerable: false,
-    configurable: false,
+    configurable: true, // Must be configurable to allow defineProperty caching
     get: function () {
       const base = this && this._aaStyles ? this._aaStyles : [];
       const perLine = !!(this && this._aaPerLineReopen);
-      return makeChainFrom(base.concat(key), perLine);
+      const cached = makeChainFrom(base.concat(key), perLine);
+      
+      // Cache the result directly on this object (Chalk's approach)
+      Object.defineProperty(this, key, { 
+        value: cached,
+        writable: false,
+        enumerable: false,
+        configurable: false
+      });
+      
+      return cached;
     },
   });
 }

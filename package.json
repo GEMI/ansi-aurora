@@ -11,6 +11,7 @@
     "demo": "node tests/demo.js",
     "bench": "node benchmarks/benchmark.js",
     "bench:simple": "node benchmarks/simple-benchmark.js",
+    "bench:chained": "node benchmarks/chained-benchmark.js",
     "banner": "node scripts/generate-aurora-banner.js",
     "banner:gallery": "node scripts/generate-aurora-gallery.js"
   },
