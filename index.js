@@ -222,13 +222,34 @@ const COMBINED_CACHE = new Map();
  * Automatically selects the best execution strategy based on chain length
  */
 function createStrategyLazy(styles = []) {
+  // Pre-compute combined codes for maximum performance (like eager branch)
+  const openCombined = styles.map(s => s.open).join('');
+  const closeCombined = styles.map(s => s.close).reverse().join('');
+  
   const chainFunction = function(input = '') {
-    // Choose strategy based on chain length
-    switch (styles.length) {
-      case 0: return input + '';
-      case 1: return SingleStyleStrategy.execute(styles[0], input);
-      default: return MultiStyleStrategy.execute(styles, input);
+    if (styles.length === 0) return input + '';
+    
+    if (styles.length === 1) {
+      // Fast path for single style
+      const style = styles[0];
+      const s = input + '';
+      if (s.length === 0) return '';
+      return style.open + s + style.close;
     }
+    
+    if (isLazyString(input)) {
+      // Handle lazy strings with AST building
+      let result = input._root;
+      for (const style of styles) {
+        result = createLazyNode('wrap', { style: makeStyle(style.open, style.close), child: result });
+      }
+      return createLazyString(result);
+    }
+    
+    // Fast path for regular strings - direct concatenation (like eager branch)
+    const s = input + '';
+    if (s.length === 0) return '';
+    return openCombined + s + closeCombined;
   };
   
   // Pre-create all style properties with bound strategies and caching
@@ -334,9 +355,25 @@ const makeLazyFormatter = (open, close) => {
           return cached;
         }
         
-        // Create optimized chain for exactly 2 styles
+        // Create optimized chain for exactly 2 styles - direct approach like eager branch
+        const style1 = newStyles[0];
+        const style2 = newStyles[1];
+        const openCombined = style1.open + style2.open;
+        const closeCombined = style2.close + style1.close;
+        
         const chainFunction = function(input = '') {
-          return MultiStyleStrategy.execute(newStyles, input);
+          if (isLazyString(input)) {
+            // Handle lazy strings with AST building
+            let result = input._root;
+            result = createLazyNode('wrap', { style: makeStyle(style1.open, style1.close), child: result });
+            result = createLazyNode('wrap', { style: makeStyle(style2.open, style2.close), child: result });
+            return createLazyString(result);
+          }
+          
+          // Fast path for regular strings - direct concatenation (like eager branch)
+          const s = input + '';
+          if (s.length === 0) return '';
+          return openCombined + s + closeCombined;
         };
         
         // Add further chaining capabilities with property caching
