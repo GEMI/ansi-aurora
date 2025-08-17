@@ -37,7 +37,7 @@ import {
   ANSI_CODES,
   detectColorLevel,
   getSupportsColor,
-  createAurora,
+
 } from './src/core.js';
 
 export class Instance {
@@ -446,7 +446,7 @@ const makeLazyFormatter = (open, close) => {
   return fastFormatter;
 };
 
-function createAnsiAuroraLazy(enabled = isColorSupported) {
+export function createAnsiAuroraLazy(enabled = isColorSupported) {
   if (!enabled) {
     const noopLazy = input => createLazyString(asLazyNode(input));
     return Object.freeze({
@@ -633,25 +633,3 @@ export {
   strikethrough,
   inverse,
 } from './src/styles.js';
-
-/**
- * Unified Aurora API - supports both lazy and eager modes with a single configuration object
- * @param {Object} options - Configuration options
- * @param {boolean} options.lazy - Enable lazy evaluation (default: false)
- * @param {boolean} options.colorSupported - Override color support detection
- * @param {number} options.level - Color level override (if supported)
- * @param {Object} options.stream - Stream override (if supported)
- * @returns {Object} Aurora instance (lazy or eager based on options.lazy)
- */
-export function createAuroraUnified(options = {}) {
-  const { lazy = false, colorSupported = isColorSupported, ...otherOptions } = options;
-
-  if (lazy) {
-    return createAnsiAuroraLazy(colorSupported);
-  } else {
-    // Delegate to the chainable API from src/core.js for eager mode
-    return createAurora({ colorSupported, ...otherOptions });
-  }
-}
-
-export { createAnsiAuroraLazy };

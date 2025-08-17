@@ -1,4 +1,4 @@
-import * as aurora from '../index.js';
+import { aurora, createAnsiAuroraLazy } from '../index.js';
 import bench from 'benchmark';
 import chalk from 'chalk';
 import kleur from 'kleur';
@@ -10,8 +10,10 @@ import * as colorette from 'colorette';
 import * as nanocolors from 'nanocolors';
 import yoctocolors from 'yoctocolors';
 
+
 const eager = aurora;
-const lazy = aurora.createAnsiAuroraLazy(true);
+const lazy = createAnsiAuroraLazy(true);
+
 
 const simpleStringReplaceTest = c => {
   const ts = '2025-01-01 12:34:56';
@@ -57,121 +59,6 @@ const manyStrings = c => {
     `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
   ];
   return lines.join('\n');
-};
-
-// JSON pretty-print (token-driven) to focus on styling cost, not stringify/regex
-const jsonTokenDoc = [
-  { t: 'punct', v: '{\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'key', v: '"service"' },
-  { t: 'punct', v: ': ' },
-  { t: 'string', v: '"orders"' },
-  { t: 'punct', v: ',\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'key', v: '"version"' },
-  { t: 'punct', v: ': ' },
-  { t: 'number', v: '3' },
-  { t: 'punct', v: ',\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'key', v: '"healthy"' },
-  { t: 'punct', v: ': ' },
-  { t: 'bool', v: 'true' },
-  { t: 'punct', v: ',\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'key', v: '"users"' },
-  { t: 'punct', v: ': [\n' },
-  { t: 'ws', v: '    ' },
-  { t: 'punct', v: '{' },
-  { t: 'key', v: '"id"' },
-  { t: 'punct', v: ': ' },
-  { t: 'number', v: '1' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"name"' },
-  { t: 'punct', v: ': ' },
-  { t: 'string', v: '"Alice"' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"roles"' },
-  { t: 'punct', v: ': [' },
-  { t: 'string', v: '"admin"' },
-  { t: 'punct', v: ', ' },
-  { t: 'string', v: '"ops"' },
-  { t: 'punct', v: ']' },
-  { t: 'punct', v: '}' },
-  { t: 'punct', v: ',\n' },
-  { t: 'ws', v: '    ' },
-  { t: 'punct', v: '{' },
-  { t: 'key', v: '"id"' },
-  { t: 'punct', v: ': ' },
-  { t: 'number', v: '2' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"name"' },
-  { t: 'punct', v: ': ' },
-  { t: 'string', v: '"Bob"' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"roles"' },
-  { t: 'punct', v: ': [' },
-  { t: 'string', v: '"user"' },
-  { t: 'punct', v: ']' },
-  { t: 'punct', v: '}' },
-  { t: 'punct', v: '\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'punct', v: ']' },
-  { t: 'punct', v: ',\n' },
-  { t: 'ws', v: '  ' },
-  { t: 'key', v: '"meta"' },
-  { t: 'punct', v: ': {' },
-  { t: 'key', v: '"region"' },
-  { t: 'punct', v: ': ' },
-  { t: 'string', v: '"eu-west-1"' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"latencyMs"' },
-  { t: 'punct', v: ': ' },
-  { t: 'number', v: '12.34' },
-  { t: 'punct', v: ', ' },
-  { t: 'key', v: '"error"' },
-  { t: 'punct', v: ': ' },
-  { t: 'null', v: 'null' },
-  { t: 'punct', v: '}' },
-  { t: 'punct', v: '\n' },
-  { t: 'punct', v: '}' },
-];
-
-function colorizeTokens(c, tokens) {
-  let out = '';
-  for (let i = 0; i < tokens.length; i++) {
-    const { t, v } = tokens[i];
-    switch (t) {
-      case 'key':
-        out += c.cyan(v);
-        break;
-      case 'string':
-        out += c.green(v);
-        break;
-      case 'number':
-        out += c.yellow(v);
-        break;
-      case 'bool':
-        out += c.magenta(v);
-        break;
-      case 'null':
-        out += c.dim(v);
-        break;
-      default:
-        out += v;
-        break;
-    }
-  }
-  return out;
-}
-
-const jsonPrettyPrintTest = c => {
-  // Repeat document to amplify style overhead
-  let out = '';
-  for (let i = 0; i < 3; i++) {
-    if (i) out += '\n';
-    out += colorizeTokens(c, jsonTokenDoc);
-  }
-  return out;
 };
 
 // Benchmark suites
@@ -245,25 +132,6 @@ new bench.Suite('Test for dealing with many closers')
   .add('colors      ', () => manyStrings(colors))
   .add('cli-color   ', () => manyStrings(clicolor))
   .on('start', () => console.log('\nStarting: Many Closers Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
-
-new bench.Suite('JSON Pretty-Print')
-  .add('ansi-aurora (eager)', () => jsonPrettyPrintTest(eager))
-  .add('ansi-aurora (lazy)', () => jsonPrettyPrintTest(lazy))
-  .add('picocolors  ', () => jsonPrettyPrintTest(picocolors))
-  .add('nanocolors  ', () => jsonPrettyPrintTest(nanocolors))
-  .add('yoctocolors ', () => jsonPrettyPrintTest(yoctocolors))
-  .add('colorette   ', () => jsonPrettyPrintTest(colorette))
-  .add('chalk       ', () => jsonPrettyPrintTest(chalk))
-  .add('kleur       ', () => jsonPrettyPrintTest(kleur))
-  .add('ansi-colors ', () => jsonPrettyPrintTest(ansicolors))
-  .add('colors      ', () => jsonPrettyPrintTest(colors))
-  .add('cli-color   ', () => jsonPrettyPrintTest(clicolor))
-  .on('start', () => console.log('\nStarting: JSON Pretty-Print'))
   .on('cycle', ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
