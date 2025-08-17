@@ -1,4 +1,4 @@
-import { isColorSupported, noop, makeChainFrom, CHAIN_PROTO } from "./core.js";
+import { isColorSupported, noop, makeChainFrom, CHAIN_PROTO, createFastFormatter, ANSI_CODES, formatter } from "./core.js";
 
 function createColorFunctions(enabled = isColorSupported) {
   if (!enabled) {
@@ -43,49 +43,74 @@ function createColorFunctions(enabled = isColorSupported) {
     });
   }
 
-  // Use pre-created formatters for better V8 optimization
+  // Use smart formatter that handles both hot path and nesting correctly
+  const createHybridColor = (open, close, styleName) => {
+    // Smart formatter: fast for simple strings, correct for nested ANSI codes
+    const smartFn = (input) => {
+      const str = input + "";
+      if (str.length === 0) return "";
+      
+      // Check if string contains ANSI codes - if not, use fast path
+      const hasAnsi = str.indexOf('\x1b') !== -1;
+      if (!hasAnsi) {
+        // Fast path: no nested ANSI codes
+        return open + str + close;
+      }
+      
+      // Nested path: use full formatter logic for correctness
+      return formatter(input, open, close, open);
+    };
+    
+    // Add needed properties for chainable functionality
+    smartFn._aaStyles = [styleName];
+    smartFn._aaPerLineReopen = false;
+    
+    // Add chainable properties for complex cases: red.bold('text')
+    return Object.setPrototypeOf(smartFn, CHAIN_PROTO);
+  };
+
   return Object.freeze({
-    // Foreground colors (chainable)
-    black: makeChainFrom(["black"]),
-    red: makeChainFrom(["red"]),
-    green: makeChainFrom(["green"]),
-    yellow: makeChainFrom(["yellow"]),
-    blue: makeChainFrom(["blue"]),
-    magenta: makeChainFrom(["magenta"]),
-    cyan: makeChainFrom(["cyan"]),
-    white: makeChainFrom(["white"]),
-    gray: makeChainFrom(["gray"]),
-    grey: makeChainFrom(["grey"]),
+    // Foreground colors (hot path optimized)
+    black: createHybridColor(ANSI_CODES.BLACK, ANSI_CODES.FG_RESET, 'black'),
+    red: createHybridColor(ANSI_CODES.RED, ANSI_CODES.FG_RESET, 'red'),
+    green: createHybridColor(ANSI_CODES.GREEN, ANSI_CODES.FG_RESET, 'green'),
+    yellow: createHybridColor(ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET, 'yellow'),
+    blue: createHybridColor(ANSI_CODES.BLUE, ANSI_CODES.FG_RESET, 'blue'),
+    magenta: createHybridColor(ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET, 'magenta'),
+    cyan: createHybridColor(ANSI_CODES.CYAN, ANSI_CODES.FG_RESET, 'cyan'),
+    white: createHybridColor(ANSI_CODES.WHITE, ANSI_CODES.FG_RESET, 'white'),
+    gray: createHybridColor(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET, 'gray'),
+    grey: createHybridColor(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET, 'grey'),
 
-    // Bright foreground colors (chainable)
-    brightBlack: makeChainFrom(["brightBlack"]),
-    brightRed: makeChainFrom(["brightRed"]),
-    brightGreen: makeChainFrom(["brightGreen"]),
-    brightYellow: makeChainFrom(["brightYellow"]),
-    brightBlue: makeChainFrom(["brightBlue"]),
-    brightMagenta: makeChainFrom(["brightMagenta"]),
-    brightCyan: makeChainFrom(["brightCyan"]),
-    brightWhite: makeChainFrom(["brightWhite"]),
+    // Bright foreground colors (hot path optimized)
+    brightBlack: createHybridColor(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET, 'brightBlack'),
+    brightRed: createHybridColor(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET, 'brightRed'),
+    brightGreen: createHybridColor(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET, 'brightGreen'),
+    brightYellow: createHybridColor(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET, 'brightYellow'),
+    brightBlue: createHybridColor(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET, 'brightBlue'),
+    brightMagenta: createHybridColor(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET, 'brightMagenta'),
+    brightCyan: createHybridColor(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET, 'brightCyan'),
+    brightWhite: createHybridColor(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET, 'brightWhite'),
 
-    // Background colors (chainable)
-    bgBlack: makeChainFrom(["bgBlack"]),
-    bgRed: makeChainFrom(["bgRed"]),
-    bgGreen: makeChainFrom(["bgGreen"]),
-    bgYellow: makeChainFrom(["bgYellow"]),
-    bgBlue: makeChainFrom(["bgBlue"]),
-    bgMagenta: makeChainFrom(["bgMagenta"]),
-    bgCyan: makeChainFrom(["bgCyan"]),
-    bgWhite: makeChainFrom(["bgWhite"]),
+    // Background colors (hot path optimized)
+    bgBlack: createHybridColor(ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET, 'bgBlack'),
+    bgRed: createHybridColor(ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET, 'bgRed'),
+    bgGreen: createHybridColor(ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET, 'bgGreen'),
+    bgYellow: createHybridColor(ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET, 'bgYellow'),
+    bgBlue: createHybridColor(ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET, 'bgBlue'),
+    bgMagenta: createHybridColor(ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET, 'bgMagenta'),
+    bgCyan: createHybridColor(ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET, 'bgCyan'),
+    bgWhite: createHybridColor(ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET, 'bgWhite'),
 
-    // Bright background colors (chainable)
-    bgBrightBlack: makeChainFrom(["bgBrightBlack"]),
-    bgBrightRed: makeChainFrom(["bgBrightRed"]),
-    bgBrightGreen: makeChainFrom(["bgBrightGreen"]),
-    bgBrightYellow: makeChainFrom(["bgBrightYellow"]),
-    bgBlueBright: makeChainFrom(["bgBlueBright"]),
-    bgBrightMagenta: makeChainFrom(["bgBrightMagenta"]),
-    bgBrightCyan: makeChainFrom(["bgBrightCyan"]),
-    bgBrightWhite: makeChainFrom(["bgBrightWhite"]),
+    // Bright background colors (hot path optimized)
+    bgBrightBlack: createHybridColor(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET, 'bgBrightBlack'),
+    bgBrightRed: createHybridColor(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET, 'bgBrightRed'),
+    bgBrightGreen: createHybridColor(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET, 'bgBrightGreen'),
+    bgBrightYellow: createHybridColor(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET, 'bgBrightYellow'),
+    bgBlueBright: createHybridColor(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, 'bgBlueBright'),
+    bgBrightMagenta: createHybridColor(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET, 'bgBrightMagenta'),
+    bgBrightCyan: createHybridColor(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET, 'bgBrightCyan'),
+    bgBrightWhite: createHybridColor(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, 'bgBrightWhite'),
   });
 }
 

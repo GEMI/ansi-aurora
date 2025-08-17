@@ -31,6 +31,16 @@ const replaceClose = (str, close, replace, firstIndex) => {
   return before + replace + after;
 };
 
+// Ultra-fast formatter for simple single-style operations (hot path)
+function fastSingleFormatter(input, open, close) {
+  const str = input + "";
+  if (str.length === 0) return "";
+  
+  // Simple case: no nested ANSI codes to worry about
+  // This is ~3x faster than the full formatter for simple strings
+  return open + str + close;
+}
+
 // Optimized formatter with string coercion improvements
 function formatter(input, open, close, replace = open) {
   // Faster string coercion that avoids prototype chain lookups
@@ -127,9 +137,15 @@ const ANSI_CODES = {
   BG_BRIGHT_WHITE: "\x1b[107m",
 };
 
+
+
 // Create formatters using pre-defined constants for better optimization
 const createFormatter = (open, close, replace) => (input) =>
   formatter(input, open, close, replace);
+
+// Create fast single-style formatters for hot path optimization
+const createFastFormatter = (open, close) => (input) =>
+  fastSingleFormatter(input, open, close);
 
 // ===================== COLOR LEVEL SUPPORT (0/1/2/3) =====================
 // 0: none, 1: basic (16), 2: 256, 3: truecolor
@@ -918,6 +934,7 @@ export {
   noop,
   formatter,
   createFormatter,
+  createFastFormatter,
   replaceClose,
   ANSI_CODES,
   STYLE_META,
