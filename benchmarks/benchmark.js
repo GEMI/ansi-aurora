@@ -14,6 +14,15 @@ import yoctocolors from "yoctocolors";
 const eager = aurora;
 const lazy = aurora.createAnsiAuroraLazy(true);
 
+const simpleStringReplaceTest = (c) => {
+  const ts = '2025-01-01 12:34:56';
+  return `[${c.cyan('INFO')}] ${c.gray(ts)} ${c.green('Server started')} on ${c.yellow('http://localhost:3000')}`;
+};
+
+const simpleStringReplaceChainedTest = (c) => {
+  const ts = '2025-01-01 12:34:56';
+  return `[${c.cyan.bold('INFO')}] ${c.gray.underline(ts)} ${c.green.bgRed('Server started')} on ${c.yellow('http://localhost:3000')}`;
+};
 
 const deeplyNested = (c) => {
   const ts = c.gray('2025-01-01 12:34:56');
@@ -27,12 +36,6 @@ const deeplyNested = (c) => {
   const caret = c.dim('    at ') + c.bold(c.cyan('connect (src/db.ts:42:13)'));
 
   return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
-};
-
-
-const simpleStringReplaceTest = (c) => {
-  const ts = '2025-01-01 12:34:56';
-  return `[${c.cyan('INFO')}] ${c.gray(ts)} ${c.green('Server started')} on ${c.yellow('http://localhost:3000')}`;
 };
 
 const nestedStringReplaceTest = (c) => {
@@ -112,6 +115,25 @@ new bench.Suite("Simple Test")
   .add("colors      ", () => simpleStringReplaceTest(colors))
   .add("cli-color   ", () => simpleStringReplaceTest(clicolor))
   .on("start", () => console.log("\nStarting: Simple Test"))
+  .on("cycle", ({ target: { name, hz } }) =>
+    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+  )
+  .on("complete", () => console.log("\n"))
+  .run();
+
+new bench.Suite("Simple Chained Test")
+  .add("ansi-aurora (eager)", () => simpleStringReplaceChainedTest(eager))
+  .add("ansi-aurora (lazy)", () => simpleStringReplaceChainedTest(lazy))
+  .add("picocolors  ", () => simpleStringReplaceChainedTest(picocolors))
+  .add("nanocolors  ", () => simpleStringReplaceChainedTest(nanocolors))
+  .add("yoctocolors ", () => simpleStringReplaceChainedTest(yoctocolors))
+  .add("colorette   ", () => simpleStringReplaceChainedTest(colorette))
+  .add("chalk       ", () => simpleStringReplaceChainedTest(chalk))
+  .add("kleur       ", () => simpleStringReplaceChainedTest(kleur))
+  .add("ansi-colors ", () => simpleStringReplaceChainedTest(ansicolors))
+  .add("colors      ", () => simpleStringReplaceChainedTest(colors))
+  .add("cli-color   ", () => simpleStringReplaceChainedTest(clicolor))
+  .on("start", () => console.log("\nStarting: Simple Chained Test"))
   .on("cycle", ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )
