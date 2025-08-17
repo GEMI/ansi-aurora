@@ -170,49 +170,8 @@ const LAZY_STYLES = {
   bgBrightWhite: { open: ANSI_CODES.BG_BRIGHT_WHITE, close: ANSI_CODES.BG_RESET },
 };
 
-// Strategy classes for optimal performance based on chain length
-class SingleStyleStrategy {
-  /**
-   * Optimized execution for single style applications
-   * This is the fastest path for simple operations like lazy.red('text')
-   */
-  static execute(style, input) {
-    const s = input + '';
-    if (s.length === 0) return '';
-    return style.open + s + style.close;
-  }
-}
 
-class MultiStyleStrategy {
-  /**
-   * Optimized execution for multiple style chains
-   * Handles both lazy strings and regular text with combined ANSI codes
-   */
-  static execute(styles, input) {
-    if (isLazyString(input)) {
-      let result = input._root;
-      for (const style of styles) {
-        result = createLazyNode('wrap', { style: makeStyle(style.open, style.close), child: result });
-      }
-      return createLazyString(result);
-    }
-    
-    // Pre-compute combined codes for efficiency
-    const combined = this.combineStyles(styles);
-    const s = input + '';
-    return s ? combined.open + s + combined.close : '';
-  }
-  
-  /**
-   * Combines multiple styles into optimized open/close sequences
-   */
-  static combineStyles(styles) {
-    return {
-      open: styles.map(s => s.open).join(''),
-      close: styles.map(s => s.close).reverse().join('')
-    };
-  }
-}
+
 
 // Pre-computed combined styles cache for common patterns
 const COMBINED_CACHE = new Map();
