@@ -1,4 +1,7 @@
-import aurora from '../index.js';
+import { createAnsiAuroraLazy } from '../index.js';
+
+// const eager = createAnsiAurora(true);
+const aurora = createAnsiAuroraLazy(true);
 
 console.log('=== ansi-aurora Demo ===');
 console.log(
