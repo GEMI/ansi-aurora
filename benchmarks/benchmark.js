@@ -10,7 +10,6 @@ import * as colorette from 'colorette';
 import * as nanocolors from 'nanocolors';
 import yoctocolors from 'yoctocolors';
 
-const auroraEagerDefault = aurora;
 const eager = createAnsiAurora(true);
 const lazy = createAnsiAuroraLazy(true);
 
@@ -63,7 +62,6 @@ const manyStrings = c => {
 
 // Benchmark suites
 new bench.Suite('Simple Test')
-  .add('ansi-aurora (eager default)', () => simpleStringReplaceTest(auroraEagerDefault))
   .add('ansi-aurora (eager)', () => simpleStringReplaceTest(eager))
   .add('ansi-aurora (lazy)', () => simpleStringReplaceTest(lazy))
   .add('picocolors  ', () => simpleStringReplaceTest(picocolors))
@@ -83,7 +81,6 @@ new bench.Suite('Simple Test')
   .run();
 
 new bench.Suite('Simple Chained Test')
-  .add('ansi-aurora (eager default)', () => simpleStringReplaceChainedTest(auroraEagerDefault))
   .add('ansi-aurora (eager)', () => simpleStringReplaceChainedTest(eager))
   .add('ansi-aurora (lazy)', () => simpleStringReplaceChainedTest(lazy))
   .add('picocolors  ', () => simpleStringReplaceChainedTest(picocolors))

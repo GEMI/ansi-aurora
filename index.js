@@ -200,7 +200,48 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
       bgBlueBright: noopLazy,
       bgBrightMagenta: noopLazy,
       bgBrightCyan: noopLazy,
-      bgBrightWhite: noopLazy
+      bgBrightWhite: noopLazy,
+
+      // Bright color aliases
+      redBright: noopLazy,
+      greenBright: noopLazy,
+      yellowBright: noopLazy,
+      blueBright: noopLazy,
+      magentaBright: noopLazy,
+      cyanBright: noopLazy,
+      whiteBright: noopLazy,
+      blackBright: noopLazy,
+      bgRedBright: noopLazy,
+      bgGreenBright: noopLazy,
+      bgYellowBright: noopLazy,
+      bgMagentaBright: noopLazy,
+      bgCyanBright: noopLazy,
+      bgWhiteBright: noopLazy,
+      bgBlackBright: noopLazy,
+
+      // Style aliases
+      inverse: noopLazy,
+
+      // Advanced color functions
+      hex: () => noopLazy,
+      bgHex: () => noopLazy,
+      rgb: () => noopLazy,
+      bgRgb: () => noopLazy,
+      hsl: () => noopLazy,
+      bgHsl: () => noopLazy,
+      hsv: () => noopLazy,
+      bgHsv: () => noopLazy,
+      hwb: () => noopLazy,
+      bgHwb: () => noopLazy,
+      ansi256: () => noopLazy,
+      bgAnsi256: () => noopLazy,
+      ansi: () => noopLazy,
+      bgAnsi: () => noopLazy,
+
+      // Utility methods
+      stripColor,
+      replaceClose,
+      getSupportsColor
     };
 
     return Object.freeze(noopInstance);
@@ -257,6 +298,48 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
     bgBrightMagenta: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
     bgBrightCyan: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
     bgBrightWhite: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+
+    // Bright color aliases
+    redBright,
+    greenBright,
+    yellowBright,
+    blueBright,
+    magentaBright,
+    cyanBright,
+    whiteBright,
+    blackBright,
+    bgRedBright,
+    bgGreenBright,
+    bgYellowBright,
+    bgBlueBright,
+    bgMagentaBright,
+    bgCyanBright,
+    bgWhiteBright,
+    bgBlackBright,
+
+    // Style aliases
+    inverse,
+
+    // Advanced color functions
+    hex,
+    bgHex,
+    rgb,
+    bgRgb,
+    hsl,
+    bgHsl,
+    hsv,
+    bgHsv,
+    hwb,
+    bgHwb,
+    ansi256,
+    bgAnsi256,
+    ansi,
+    bgAnsi,
+
+    // Utility methods
+    stripColor,
+    replaceClose,
+    getSupportsColor
   };
 
   return Object.freeze(instance);
@@ -721,4 +804,8 @@ export {
   strikethrough,
   inverse,
 } from './src/styles.js';
+
+// Create default instance using lazy formatter
+const aurora = createAnsiAuroraLazy();
+export default aurora;
 
