@@ -15,48 +15,48 @@ const eager = aurora;
 const lazy = createAnsiAuroraLazy(true);
 
 
-const simpleStringReplaceTest = c => {
+const simpleStringReplaceTest = a => {
   const ts = '2025-01-01 12:34:56';
-  return `[${c.cyan('INFO')}] ${c.gray(ts)} ${c.green('Server started')} on ${c.yellow('http://localhost:3000')}`;
+  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')}`;
 };
 
-const simpleStringReplaceChainedTest = c => {
+const simpleStringReplaceChainedTest = a => {
   const ts = '2025-01-01 12:34:56';
-  return `[${c.cyan.bold('INFO')}] ${c.gray.underline(ts)} ${c.green.bgRed('Server started')} on ${c.yellow('http://localhost:3000')}`;
+  return `[${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')}`;
 };
 
-const deeplyNested = c => {
-  const ts = c.gray('2025-01-01 12:34:56');
-  const scope = c.magenta('[db]');
-  const level = c.bold(c.underline(c.red('ERROR')));
-  const msg = c.bold('Failed to connect to database');
+const deeplyNested = a => {
+  const ts = a.gray('2025-01-01 12:34:56');
+  const scope = a.magenta('[db]');
+  const level = a.bold(a.underline(a.red('ERROR')));
+  const msg = a.bold('Failed to connect to database');
   const header = `${ts} ${scope} ${level} ${msg}`;
 
-  const detail = `host=${c.yellow('db.prod.internal')} port=${c.yellow('5432')} user=${c.cyan('service')}`;
-  const hint = c.dim('Retrying in ') + c.bold(c.yellow('5s')) + c.dim(' ...');
-  const caret = c.dim('    at ') + c.bold(c.cyan('connect (src/db.ts:42:13)'));
+  const detail = `host=${a.yellow('db.prod.internal')} port=${a.yellow('5432')} user=${a.cyan('service')}`;
+  const hint = a.dim('Retrying in ') + a.bold(a.yellow('5s')) + a.dim(' ...');
+  const caret = a.dim('    at ') + a.bold(a.cyan('connect (src/db.ts:42:13)'));
 
   return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
 };
 
-const nestedStringReplaceTest = c => {
+const nestedStringReplaceTest = a => {
   const user = 'alice';
   const action = 'logged in';
   const ip = '192.168.1.100';
-  return `[${c.blue('AUTH')}] ${c.gray('user')} ${c.bold(c.green(user))} ${c.gray('action')} ${c.bold(c.cyan(action))} ${c.gray('from')} ${c.yellow(ip)}`;
+  return `[${a.blue('AUTH')}] ${a.gray('user')} ${a.bold(a.green(user))} ${a.gray('action')} ${a.bold(a.cyan(action))} ${a.gray('from')} ${a.yellow(ip)}`;
 };
 
-const manyStrings = c => {
+const manyStrings = a => {
   const lines = [
-    `${c.gray('12:00:00')} ${c.bold.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
-    `${c.gray('12:00:01')} ${c.underline.blue('POST')} /api/login ${c.bgYellow.black('302')} ${c.dim('15ms')}`,
-    `${c.gray('12:00:02')} ${c.inverse.cyan('GET')} /api/data ${c.bgRed.white('500')} ${c.italic.gray('21ms')}`,
-    `${c.gray('12:00:03')} ${c.bold.bgMagenta.white('PUT')} /api/user ${c.bgGreen.black('201')} ${c.strikethrough.red('7ms')}`,
-    `${c.gray('12:00:04')} ${c.yellowBright('DELETE')} /api/item ${c.bold.redBright('404')} ${c.bgBlue.white('12ms')}`,
-    `${c.gray('12:00:05')} ${c.bgCyan.black('PATCH')} /api/settings ${c.greenBright('204')} ${c.hidden('0ms')}`,
-    `${c.gray('12:00:06')} ${c.bold.underline.redBright('HEAD')} /api/status ${c.bgWhite.black('301')} ${c.dim.blue('5ms')}`,
-    `${c.gray('12:00:07')} ${c.bgGray.white('OPTIONS')} /api/help ${c.yellowBright('200')} ${c.bold.green('2ms')}`,
-    `${c.gray('12:00:08')} ${c.bold.inverse.bgBlue.white('TRACE')} /api/debug ${c.magentaBright('418')} ${c.italic.cyan('42ms')}`,
+    `${a.gray('12:00:00')} ${a.bold.magenta('GET')} /health ${a.green('200')} ${a.gray('3ms')}`,
+    `${a.gray('12:00:01')} ${a.underline.blue('POST')} /api/login ${a.bgYellow.black('302')} ${a.dim('15ms')}`,
+    `${a.gray('12:00:02')} ${a.inverse.cyan('GET')} /api/data ${a.bgRed.white('500')} ${a.italic.gray('21ms')}`,
+    `${a.gray('12:00:03')} ${a.bold.bgMagenta.white('PUT')} /api/user ${a.bgGreen.black('201')} ${a.strikethrough.red('7ms')}`,
+    `${a.gray('12:00:04')} ${a.yellowBright('DELETE')} /api/item ${a.bold.redBright('404')} ${a.bgBlue.white('12ms')}`,
+    `${a.gray('12:00:05')} ${a.bgCyan.black('PATCH')} /api/settings ${a.greenBright('204')} ${a.hidden('0ms')}`,
+    `${a.gray('12:00:06')} ${a.bold.underline.redBright('HEAD')} /api/status ${a.bgWhite.black('301')} ${a.dim.blue('5ms')}`,
+    `${a.gray('12:00:07')} ${a.bgGray.white('OPTIONS')} /api/help ${a.yellowBright('200')} ${a.bold.green('2ms')}`,
+    `${a.gray('12:00:08')} ${a.bold.inverse.bgBlue.white('TRACE')} /api/debug ${a.magentaBright('418')} ${a.italic.cyan('42ms')}`,
   ];
   return lines.join('\n');
 };

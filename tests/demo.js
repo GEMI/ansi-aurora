@@ -110,6 +110,20 @@ console.log(`  Undefined input: ${aurora.yellow(undefined)} (converts to empty s
 console.log(`  ${aurora.gray('12:00:03')} ${aurora.bold.bgMagenta.white('PUT')} /api/user ${aurora.bgGreen.black('201')} ${aurora.strikethrough.red('7ms')}`);
 console.log(`  ${aurora.gray('12:00:08')} ${aurora.bold.inverse.bgBlue.white('TRACE')} /api/debug ${aurora.magentaBright('418')} ${aurora.italic.cyan('42ms')}`);
 
+
+const lines = [
+  `${aurora.gray('12:00:00')} ${aurora.bold.magenta('GET')} /health ${aurora.green('200')} ${aurora.gray('3ms')}`,
+  `${aurora.gray('12:00:01')} ${aurora.underline.blue('POST')} /api/login ${aurora.bgYellow.black('302')} ${aurora.dim('15ms')}`,
+  `${aurora.gray('12:00:02')} ${aurora.inverse.cyan('GET')} /api/data ${aurora.bgRed.white('500')} ${aurora.italic.gray('21ms')}`,
+  `${aurora.gray('12:00:03')} ${aurora.bold.bgMagenta.white('PUT')} /api/user ${aurora.bgGreen.black('201')} ${aurora.strikethrough.red('7ms')}`,
+  `${aurora.gray('12:00:04')} ${aurora.yellowBright('DELETE')} /api/item ${aurora.bold.redBright('404')} ${aurora.bgBlue.white('12ms')}`,
+  `${aurora.gray('12:00:05')} ${aurora.bgCyan.black('PATCH')} /api/settings ${aurora.greenBright('204')} ${aurora.hidden('0ms')}`,
+  `${aurora.gray('12:00:06')} ${aurora.bold.underline.redBright('HEAD')} /api/status ${aurora.bgWhite.black('301')} ${aurora.dim.blue('5ms')}`,
+  `${aurora.gray('12:00:07')} ${aurora.bgGray.white('OPTIONS')} /api/help ${aurora.yellowBright('200')} ${aurora.bold.green('2ms')}`,
+  `${aurora.gray('12:00:08')} ${aurora.bold.inverse.bgBlue.white('TRACE')} /api/debug ${aurora.magentaBright('418')} ${aurora.italic.cyan('42ms')}`,
+];
+console.log(lines.join('\n'));
+
 // === End of Demo ===
 console.log('\n=== End of Demo ===');
 console.log('If colors/styles displayed correctly, ansi-aurora is working in your environment!');

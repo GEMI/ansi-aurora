@@ -98,6 +98,10 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
       bgWhiteBright: noopLazy,
       bgBlackBright: noopLazy,
 
+      // Background gray/grey aliases
+      bgGray: noopLazy,
+      bgGrey: noopLazy,
+
       // Style aliases
       inverse: noopLazy,
 
@@ -194,6 +198,10 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
     bgCyanBright: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
     bgWhiteBright: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
     bgBlackBright: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+
+    // Background gray/grey aliases
+    bgGray: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+    bgGrey: makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
 
     // Style aliases
     inverse: makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
@@ -435,6 +443,81 @@ const LAZY_COLORS = {
    inverse: {
      ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
      replace: ANSI_CODES.REVERSE_OPEN,
+   },
+   // Bright color aliases (needed for chaining)
+   redBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_RED,
+   },
+   greenBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_GREEN,
+   },
+   yellowBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_YELLOW,
+   },
+   blueBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_BLUE,
+   },
+   magentaBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_MAGENTA,
+   },
+   cyanBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_CYAN,
+   },
+   whiteBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_WHITE,
+   },
+   blackBright: {
+     ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
+     replace: ANSI_CODES.BRIGHT_BLACK,
+   },
+   // Bright background color aliases (needed for chaining)
+   bgRedBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_RED,
+   },
+   bgGreenBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_GREEN,
+   },
+   bgYellowBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_YELLOW,
+   },
+   bgBlueBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_BLUE,
+   },
+   bgMagentaBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_MAGENTA,
+   },
+   bgCyanBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_CYAN,
+   },
+   bgWhiteBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_WHITE,
+   },
+   bgBlackBright: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_BLACK,
+   },
+   // Background gray/grey aliases (needed for chaining)
+   bgGray: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_BLACK,
+   },
+   bgGrey: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_BLACK,
    },
 };
 
