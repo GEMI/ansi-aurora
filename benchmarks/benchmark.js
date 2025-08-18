@@ -49,14 +49,14 @@ const nestedStringReplaceTest = c => {
 const manyStrings = c => {
   const lines = [
     `${c.gray('12:00:00')} ${c.bold.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
-    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
-    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
-    `${c.gray('12:00:00')} ${c.bold.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
-    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
-    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
-    `${c.gray('12:00:00')} ${c.bold.magenta('GET')} /health ${c.green('200')} ${c.gray('3ms')}`,
-    `${c.gray('12:00:01')} ${c.magenta('POST')} /api/login ${c.yellow('302')} ${c.gray('15ms')}`,
-    `${c.gray('12:00:02')} ${c.magenta('GET')} /api/data ${c.red('500')} ${c.gray('21ms')}`,
+    `${c.gray('12:00:01')} ${c.underline.blue('POST')} /api/login ${c.bgYellow.black('302')} ${c.dim('15ms')}`,
+    `${c.gray('12:00:02')} ${c.inverse.cyan('GET')} /api/data ${c.bgRed.white('500')} ${c.italic.gray('21ms')}`,
+    `${c.gray('12:00:03')} ${c.bold.bgMagenta.white('PUT')} /api/user ${c.bgGreen.black('201')} ${c.strikethrough.red('7ms')}`,
+    `${c.gray('12:00:04')} ${c.yellowBright('DELETE')} /api/item ${c.bold.redBright('404')} ${c.bgBlue.white('12ms')}`,
+    `${c.gray('12:00:05')} ${c.bgCyan.black('PATCH')} /api/settings ${c.greenBright('204')} ${c.hidden('0ms')}`,
+    `${c.gray('12:00:06')} ${c.bold.underline.redBright('HEAD')} /api/status ${c.bgWhite.black('301')} ${c.dim.blue('5ms')}`,
+    `${c.gray('12:00:07')} ${c.bgGray.white('OPTIONS')} /api/help ${c.yellowBright('200')} ${c.bold.green('2ms')}`,
+    `${c.gray('12:00:08')} ${c.bold.inverse.bgBlue.white('TRACE')} /api/debug ${c.magentaBright('418')} ${c.italic.cyan('42ms')}`,
   ];
   return lines.join('\n');
 };
@@ -131,7 +131,7 @@ new bench.Suite('Test for dealing with many closers')
   .add('ansi-colors ', () => manyStrings(ansicolors))
   .add('colors      ', () => manyStrings(colors))
   .add('cli-color   ', () => manyStrings(clicolor))
-  .on('start', () => console.log('\nStarting: Many Closers Test'))
+  .on('start', () => console.log('\nStarting: Many Strings Test'))
   .on('cycle', ({ target: { name, hz } }) =>
     console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
   )

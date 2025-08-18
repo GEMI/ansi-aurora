@@ -14,7 +14,6 @@ import {
   ansi,
   bgAnsi,
 } from './src/colors.js';
-import { createStyleFunctions } from './src/styles.js';
 import {
   isColorSupported,
   ANSI_CODES,
@@ -428,11 +427,15 @@ const LAZY_COLORS = {
   bgBrightCyan: {
     ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
     replace: ANSI_CODES.BG_BRIGHT_CYAN,
-  },
-  bgBrightWhite: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_WHITE,
-  },
+     },
+   bgBrightWhite: {
+     ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+     replace: ANSI_CODES.BG_BRIGHT_WHITE,
+   },
+   inverse: {
+     ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
+     replace: ANSI_CODES.REVERSE_OPEN,
+   },
 };
 
 const STYLES_CACHE = new Map();
@@ -716,19 +719,6 @@ export {
   ansi,
   bgAnsi,
 } from './src/colors.js';
-
-export {
-  reset,
-  bold,
-  dim,
-  italic,
-  underline,
-  blink,
-  reverse,
-  hidden,
-  strikethrough,
-  inverse,
-} from './src/styles.js';
 
 // Create default instance using lazy formatter
 const aurora = createAnsiAuroraLazy();
