@@ -1,11 +1,11 @@
-import * as aurora from '../index.js';
+import { createAnsiAurora, createAnsiAuroraLazy } from '../index.js';
 import bench from 'benchmark';
 import chalk from 'chalk';
 import picocolors from 'picocolors';
 import * as colorette from 'colorette';
 
-const eager = aurora;
-const lazy = aurora.createAnsiAuroraLazy(true);
+const eager = createAnsiAurora(true);
+const lazy = createAnsiAuroraLazy(true);
 
 // Removed unused test function
 

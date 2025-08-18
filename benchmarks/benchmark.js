@@ -1,4 +1,4 @@
-import { aurora, createAnsiAuroraLazy, createAnsiAurora } from '../index.js';
+import { createAnsiAuroraLazy, createAnsiAurora } from '../index.js';
 import bench from 'benchmark';
 import chalk from 'chalk';
 import kleur from 'kleur';

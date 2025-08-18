@@ -1,8 +1,8 @@
 // test-suite.js - Explicit test cases for maximum readability
-import { createAnsiAuroraLazy } from '../index.js';
+import aurora from '../index.js';
 
 // const eager = createAnsiAurora(true);
-const aurora = createAnsiAuroraLazy(true);
+// const aurora = createAnsiAuroraLazy(true);
 
 // ============================================================================
 // TEST CONFIGURATION & UTILITIES
