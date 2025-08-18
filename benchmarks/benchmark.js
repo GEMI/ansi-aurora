@@ -1,4 +1,5 @@
-import { createAnsiAuroraLazy, createAnsiAurora } from '../index.js';
+import { createAnsiAuroraLazy } from '../index.js';
+import aurora from '../index.js';
 import bench from 'benchmark';
 import chalk from 'chalk';
 import kleur from 'kleur';
@@ -10,7 +11,7 @@ import * as colorette from 'colorette';
 import * as nanocolors from 'nanocolors';
 import yoctocolors from 'yoctocolors';
 
-const eager = createAnsiAurora(true);
+const eager = aurora;
 const lazy = createAnsiAuroraLazy(true);
 
 
