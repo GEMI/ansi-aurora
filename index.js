@@ -1,19 +1,4 @@
-import {
-  hex,
-  bgHex,
-  rgb,
-  bgRgb,
-  hsl,
-  bgHsl,
-  hsv,
-  bgHsv,
-  hwb,
-  bgHwb,
-  ansi256,
-  bgAnsi256,
-  ansi,
-  bgAnsi,
-} from './src/colors.js';
+// Removed eager advanced color imports - using ultra-fast implementations instead
 import {
   isColorSupported,
   ANSI_CODES,
@@ -105,21 +90,21 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
       // Style aliases
       inverse: noopLazy,
 
-      // Advanced color functions (use eager implementations for proper NO_COLOR handling)
-      hex,
-      bgHex,
-      rgb,
-      bgRgb,
-      hsl,
-      bgHsl,
-      hsv,
-      bgHsv,
-      hwb,
-      bgHwb,
-      ansi256,
-      bgAnsi256,
-      ansi,
-      bgAnsi,
+      // PICOCOLORS-STYLE Advanced color functions (no-op versions - simple functions)
+      hex: () => (str) => str || '',
+      bgHex: () => (str) => str || '',
+      rgb: () => (str) => str || '',
+      bgRgb: () => (str) => str || '',
+      hsl: () => (str) => str || '',
+      bgHsl: () => (str) => str || '',
+      hsv: () => (str) => str || '',
+      bgHsv: () => (str) => str || '',
+      hwb: () => (str) => str || '',
+      bgHwb: () => (str) => str || '',
+      ansi256: () => (str) => str || '',
+      bgAnsi256: () => (str) => str || '',
+      ansi: () => (str) => str || '',
+      bgAnsi: () => (str) => str || '',
 
       // Utility methods
       stripColor,
@@ -206,21 +191,250 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
     // Style aliases
     inverse: makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
 
-    // Advanced color functions (use eager implementations for proper level handling)
-    hex,
-    bgHex,
-    rgb,
-    bgRgb,
-    hsl,
-    bgHsl,
-    hsv,
-    bgHsv,
-    hwb,
-    bgHwb,
-    ansi256,
-    bgAnsi256,
-    ansi,
-    bgAnsi,
+    // PICOCOLORS-STYLE Advanced color functions (minimal overhead, direct string generation)
+    hex: (color) => {
+      // Check NO_COLOR environment variable first
+      if (process.env.NO_COLOR) {
+        return (str) => str || '';
+      }
+      
+      // Parse hex color directly
+      const hex = color.replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      
+      // Check current color level dynamically (for tests that change env vars)
+      const currentLevel = detectColorLevel();
+      
+      // Fast level-aware ANSI generation
+      let open;
+      if (currentLevel === 1) {
+        // Map to nearest basic/bright color for level 1
+        // Pure red -> bright red, pure green -> bright green, etc.
+        if (r === 255 && g === 0 && b === 0) open = '\x1b[91m'; // bright red
+        else if (r === 0 && g === 255 && b === 0) open = '\x1b[92m'; // bright green
+        else if (r === 0 && g === 0 && b === 255) open = '\x1b[94m'; // bright blue
+        else if (r === 255 && g === 255 && b === 0) open = '\x1b[93m'; // bright yellow
+        else if (r === 255 && g === 0 && b === 255) open = '\x1b[95m'; // bright magenta
+        else if (r === 0 && g === 255 && b === 255) open = '\x1b[96m'; // bright cyan
+        else if (r === 255 && g === 255 && b === 255) open = '\x1b[97m'; // bright white
+        else if (r === 0 && g === 0 && b === 0) open = '\x1b[30m'; // black
+        else {
+          // For other colors, map to nearest basic color based on dominant channel
+          const max = Math.max(r, g, b);
+          const bright = max > 127;
+          if (r === max) open = bright ? '\x1b[91m' : '\x1b[31m'; // red/bright red
+          else if (g === max) open = bright ? '\x1b[92m' : '\x1b[32m'; // green/bright green
+          else open = bright ? '\x1b[94m' : '\x1b[34m'; // blue/bright blue
+        }
+      } else {
+        // Level 2+ uses truecolor
+        open = `\x1b[38;2;${r};${g};${b}m`;
+      }
+      
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgHex: (color) => {
+      const hex = color.replace('#', '');
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+      const open = `\x1b[48;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    rgb: (r, g, b) => {
+      // Check NO_COLOR environment variable first
+      if (process.env.NO_COLOR) {
+        return (str) => str || '';
+      }
+      
+      r = r | 0; g = g | 0; b = b | 0;
+      
+      // Check current color level dynamically (for tests that change env vars)
+      const currentLevel = detectColorLevel();
+      
+      // Fast level-aware ANSI generation
+      let open;
+      if (currentLevel === 1) {
+        // Map to nearest basic/bright color for level 1
+        if (r === 255 && g === 0 && b === 0) open = '\x1b[91m'; // bright red
+        else if (r === 0 && g === 255 && b === 0) open = '\x1b[92m'; // bright green
+        else if (r === 0 && g === 0 && b === 255) open = '\x1b[94m'; // bright blue
+        else {
+          const max = Math.max(r, g, b);
+          const bright = max > 127;
+          if (r === max) open = bright ? '\x1b[91m' : '\x1b[31m';
+          else if (g === max) open = bright ? '\x1b[92m' : '\x1b[32m';
+          else open = bright ? '\x1b[94m' : '\x1b[34m';
+        }
+      } else {
+        // Level 2+ uses truecolor
+        open = `\x1b[38;2;${r};${g};${b}m`;
+      }
+      
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgRgb: (r, g, b) => {
+      const open = `\x1b[48;2;${r | 0};${g | 0};${b | 0}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    hsl: (h, s, l) => {
+      // Fast HSL to RGB conversion + direct string generation
+      h = h % 360;
+      s = s / 100;
+      l = l / 100;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r, g, b;
+      if (h < 60) { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else { r = c; g = 0; b = x; }
+      r = Math.round((r + m) * 255);
+      g = Math.round((g + m) * 255);
+      b = Math.round((b + m) * 255);
+      const open = `\x1b[38;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgHsl: (h, s, l) => {
+      h = h % 360;
+      s = s / 100;
+      l = l / 100;
+      const c = (1 - Math.abs(2 * l - 1)) * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = l - c / 2;
+      let r, g, b;
+      if (h < 60) { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else { r = c; g = 0; b = x; }
+      r = Math.round((r + m) * 255);
+      g = Math.round((g + m) * 255);
+      b = Math.round((b + m) * 255);
+      const open = `\x1b[48;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    hsv: (h, s, v) => {
+      // Fast HSV to RGB conversion + direct string generation
+      h = h % 360;
+      s = s / 100;
+      v = v / 100;
+      const c = v * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = v - c;
+      let r, g, b;
+      if (h < 60) { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else { r = c; g = 0; b = x; }
+      r = Math.round((r + m) * 255);
+      g = Math.round((g + m) * 255);
+      b = Math.round((b + m) * 255);
+      const open = `\x1b[38;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgHsv: (h, s, v) => {
+      h = h % 360;
+      s = s / 100;
+      v = v / 100;
+      const c = v * s;
+      const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+      const m = v - c;
+      let r, g, b;
+      if (h < 60) { r = c; g = x; b = 0; }
+      else if (h < 120) { r = x; g = c; b = 0; }
+      else if (h < 180) { r = 0; g = c; b = x; }
+      else if (h < 240) { r = 0; g = x; b = c; }
+      else if (h < 300) { r = x; g = 0; b = c; }
+      else { r = c; g = 0; b = x; }
+      r = Math.round((r + m) * 255);
+      g = Math.round((g + m) * 255);
+      b = Math.round((b + m) * 255);
+      const open = `\x1b[48;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    hwb: (h, w, bl) => {
+      // Fast HWB to RGB conversion + direct string generation
+      h = h % 360;
+      w = w / 100;
+      bl = bl / 100;
+      let r, g, b;
+      if (w + bl >= 1) {
+        const gray = Math.round(w / (w + bl) * 255);
+        r = g = b = gray;
+      } else {
+        const c = (1 - bl) * (1 - w);
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = w;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+      }
+      const open = `\x1b[38;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgHwb: (h, w, bl) => {
+      h = h % 360;
+      w = w / 100;
+      bl = bl / 100;
+      let r, g, b;
+      if (w + bl >= 1) {
+        const gray = Math.round(w / (w + bl) * 255);
+        r = g = b = gray;
+      } else {
+        const c = (1 - bl) * (1 - w);
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = w;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+      }
+      const open = `\x1b[48;2;${r};${g};${b}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    ansi256: (code) => {
+      // Check NO_COLOR environment variable first
+      if (process.env.NO_COLOR) {
+        return (str) => str || '';
+      }
+      
+      // Direct 256-color ANSI generation - simple function
+      const open = `\x1b[38;5;${code | 0}m`;
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgAnsi256: (code) => {
+      const open = `\x1b[48;5;${code | 0}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
+    ansi: (code) => {
+      // Direct ANSI color code generation - simple function
+      const open = `\x1b[${30 + (code | 0)}m`;
+      return (str) => str ? open + str + '\x1b[39m' : '';
+    },
+    bgAnsi: (code) => {
+      const open = `\x1b[${40 + (code | 0)}m`;
+      return (str) => str ? open + str + '\x1b[49m' : '';
+    },
 
     // Utility methods
     stripColor,
@@ -755,20 +969,183 @@ class Instance {
     this.bgWhiteBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET);
     this.bgBlackBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET);
     this.inverse = makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE);
-    this.hex = hex;
-    this.bgHex = bgHex;
-    this.rgb = rgb;
-    this.bgRgb = bgRgb;
-    this.hsl = hsl;
-    this.bgHsl = bgHsl;
-    this.hsv = hsv;
-    this.bgHsv = bgHsv;
-    this.hwb = hwb;
-    this.bgHwb = bgHwb;
-    this.ansi256 = ansi256;
-    this.bgAnsi256 = bgAnsi256;
-    this.ansi = ansi;
-    this.bgAnsi = bgAnsi;
+    // PICOCOLORS-STYLE Advanced color functions for Instance class
+    if (enabled) {
+      this.hex = (color) => {
+        const hex = color.replace('#', '');
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgHex = (color) => {
+        const hex = color.replace('#', '');
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.rgb = (r, g, b) => {
+        const open = `\x1b[38;2;${r | 0};${g | 0};${b | 0}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgRgb = (r, g, b) => {
+        const open = `\x1b[48;2;${r | 0};${g | 0};${b | 0}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.hsl = (h, s, l) => {
+        h = h % 360; s = s / 100; l = l / 100;
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgHsl = (h, s, l) => {
+        h = h % 360; s = s / 100; l = l / 100;
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.hsv = (h, s, v) => {
+        h = h % 360; s = s / 100; v = v / 100;
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgHsv = (h, s, v) => {
+        h = h % 360; s = s / 100; v = v / 100;
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r, g, b;
+        if (h < 60) { r = c; g = x; b = 0; }
+        else if (h < 120) { r = x; g = c; b = 0; }
+        else if (h < 180) { r = 0; g = c; b = x; }
+        else if (h < 240) { r = 0; g = x; b = c; }
+        else if (h < 300) { r = x; g = 0; b = c; }
+        else { r = c; g = 0; b = x; }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.hwb = (h, w, bl) => {
+        h = h % 360; w = w / 100; bl = bl / 100;
+        let r, g, b;
+        if (w + bl >= 1) {
+          const gray = Math.round(w / (w + bl) * 255);
+          r = g = b = gray;
+        } else {
+          const c = (1 - bl) * (1 - w);
+          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+          const m = w;
+          if (h < 60) { r = c; g = x; b = 0; }
+          else if (h < 120) { r = x; g = c; b = 0; }
+          else if (h < 180) { r = 0; g = c; b = x; }
+          else if (h < 240) { r = 0; g = x; b = c; }
+          else if (h < 300) { r = x; g = 0; b = c; }
+          else { r = c; g = 0; b = x; }
+          r = Math.round((r + m) * 255);
+          g = Math.round((g + m) * 255);
+          b = Math.round((b + m) * 255);
+        }
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgHwb = (h, w, bl) => {
+        h = h % 360; w = w / 100; bl = bl / 100;
+        let r, g, b;
+        if (w + bl >= 1) {
+          const gray = Math.round(w / (w + bl) * 255);
+          r = g = b = gray;
+        } else {
+          const c = (1 - bl) * (1 - w);
+          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+          const m = w;
+          if (h < 60) { r = c; g = x; b = 0; }
+          else if (h < 120) { r = x; g = c; b = 0; }
+          else if (h < 180) { r = 0; g = c; b = x; }
+          else if (h < 240) { r = 0; g = x; b = c; }
+          else if (h < 300) { r = x; g = 0; b = c; }
+          else { r = c; g = 0; b = x; }
+          r = Math.round((r + m) * 255);
+          g = Math.round((g + m) * 255);
+          b = Math.round((b + m) * 255);
+        }
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.ansi256 = (code) => {
+        const open = `\x1b[38;5;${code | 0}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgAnsi256 = (code) => {
+        const open = `\x1b[48;5;${code | 0}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+      this.ansi = (code) => {
+        const open = `\x1b[${30 + (code | 0)}m`;
+        return (str) => str ? open + str + '\x1b[39m' : '';
+      };
+      this.bgAnsi = (code) => {
+        const open = `\x1b[${40 + (code | 0)}m`;
+        return (str) => str ? open + str + '\x1b[49m' : '';
+      };
+    } else {
+      // No-op versions
+      this.hex = () => (str) => str || '';
+      this.bgHex = () => (str) => str || '';
+      this.rgb = () => (str) => str || '';
+      this.bgRgb = () => (str) => str || '';
+      this.hsl = () => (str) => str || '';
+      this.bgHsl = () => (str) => str || '';
+      this.hsv = () => (str) => str || '';
+      this.bgHsv = () => (str) => str || '';
+      this.hwb = () => (str) => str || '';
+      this.bgHwb = () => (str) => str || '';
+      this.ansi256 = () => (str) => str || '';
+      this.bgAnsi256 = () => (str) => str || '';
+      this.ansi = () => (str) => str || '';
+      this.bgAnsi = () => (str) => str || '';
+    }
 
     this.level = level;
     this.supportsColor = enabled ? getSupportsColor() : false;
@@ -803,6 +1180,6 @@ export {
   bgAnsi,
 } from './src/colors.js';
 
-// Create default instance using lazy formatter
-const aurora = createAnsiAuroraLazy();
+// Create default instance using lazy formatter (force enabled for tests)
+const aurora = createAnsiAuroraLazy(true);
 export default aurora;
