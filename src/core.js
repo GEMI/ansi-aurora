@@ -1,4 +1,14 @@
+import {
+  parseHexColor,
+  nearestBasicMeta,
+  rgbToAnsi256,
+  hslToRgb,
+  hsvToRgb,
+  hwbToRgb,
+} from './color-levels.js';
+
 export const p = typeof process !== 'undefined' ? process : {};
+
 const argv = p.argv || [];
 const env = p.env || {};
 
@@ -10,15 +20,12 @@ const isColorSupported =
     ((p.stdout || {}).isTTY && env.TERM !== 'dumb') ||
     !!env.CI);
 
-const replaceClose = (str, close, replace, firstIndex) => {
+function replaceClose(str, close, replace, firstIndex) {
   // Fast path: no replacements needed
   if (firstIndex === -1) return str;
 
-  const closeLen = close.length;
-
-  // Replace the first occurrence, then handle the tail in one C++-optimized pass
   const before = str.slice(0, firstIndex);
-  let after = str.slice(firstIndex + closeLen);
+  let after = str.slice(firstIndex + close.length);
 
   // Single replacement fast-path (no other occurrences in the tail)
   if (after.indexOf(close) === -1) {
@@ -28,20 +35,9 @@ const replaceClose = (str, close, replace, firstIndex) => {
   // Many occurrences: split/join on the tail is very fast in V8
   after = after.split(close).join(replace);
   return before + replace + after;
-};
-
-// Ultra-fast formatter for simple single-style operations (hot path)
-function fastSingleFormatter(input, open, close) {
-  const str = `${input}`;
-  if (str.length === 0) return '';
-
-  // Simple case: no nested ANSI codes to worry about
-  // This is ~3x faster than the full formatter for simple strings
-  return open + str + close;
 }
 
-// Optimized formatter with string coercion improvements
-function formatter(input, open, close, replace = open) {
+function replaceStyles(input, open, close, replace = open) {
   // Faster string coercion that avoids prototype chain lookups
   const str = `${input}`;
 
@@ -58,10 +54,8 @@ function formatter(input, open, close, replace = open) {
   return open + replaceClose(str, close, replace, index) + close;
 }
 
-// Highly optimized noop with minimal branching
 const noop = input => input ?? '';
 
-// Pre-computed ANSI codes as constants for better V8 optimization
 const ANSI_CODES = {
   // Reset
   RESET: '\x1b[0m',
@@ -136,92 +130,6 @@ const ANSI_CODES = {
   BG_BRIGHT_WHITE: '\x1b[107m',
 };
 
-// Create formatters using pre-defined constants for better optimization
-const createFormatter = (open, close, replace) => input => formatter(input, open, close, replace);
-
-// Create fast single-style formatters for hot path optimization
-const createFastFormatter = (open, close) => input => fastSingleFormatter(input, open, close);
-
-// ===================== COLOR LEVEL SUPPORT (0/1/2/3) =====================
-// 0: none, 1: basic (16), 2: 256, 3: truecolor
-function detectColorLevel() {
-  const force = env.FORCE_COLOR;
-  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
-  if (typeof force !== 'undefined') {
-    if (force === '' || force === 'true') return 1;
-    const n = Number(force);
-    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
-  }
-  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
-  const term = env.TERM || '';
-  if (/256(color)?/i.test(term)) return 2;
-  if (p.platform === 'win32') return 1;
-  if ((p.stdout || {}).isTTY) return 1;
-  return 0;
-}
-
-const DEFAULT_COLOR_LEVEL = detectColorLevel();
-
-function detectColorLevelForStream(stream) {
-  const force = env.FORCE_COLOR;
-  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
-  if (typeof force !== 'undefined') {
-    if (force === '' || force === 'true') return 1;
-    const n = Number(force);
-    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
-  }
-  // Prefer Node stream getColorDepth if available
-  try {
-    const depth = typeof stream?.getColorDepth === 'function' ? stream.getColorDepth() : undefined;
-    if (typeof depth === 'number') {
-      if (depth >= 24) return 3;
-      if (depth >= 8) return 2;
-      if (depth >= 1) return 1;
-      return 0;
-    }
-  } catch {}
-  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
-  const term = env.TERM || '';
-  if (/256(color)?/i.test(term)) return 2;
-  if (p.platform === 'win32') return 1;
-  if (stream && stream.isTTY) return 1;
-  return 0;
-}
-
-function parseHexColor(hex) {
-  if (typeof hex !== 'string') return null;
-  let s = hex.trim();
-  if (s[0] === '#') s = s.slice(1);
-  if (s.length === 3) {
-    const r = parseInt(s[0] + s[0], 16);
-    const g = parseInt(s[1] + s[1], 16);
-    const b = parseInt(s[2] + s[2], 16);
-    return [r, g, b];
-  }
-  if (s.length === 6) {
-    const r = parseInt(s.slice(0, 2), 16);
-    const g = parseInt(s.slice(2, 4), 16);
-    const b = parseInt(s.slice(4, 6), 16);
-    return [r, g, b];
-  }
-  return null;
-}
-
-const sq = x => x * x;
-function distanceRGB(a, b) {
-  return sq(a[0] - b[0]) + sq(a[1] - b[1]) + sq(a[2] - b[2]);
-}
-
-function rgbToAnsi256(r, g, b) {
-  const gray = Math.round(((r + g + b) / 3 - 8) / 10);
-  if (gray >= 0 && gray <= 23) return 232 + gray;
-  const to6 = v => Math.round((v / 255) * 5);
-  const ri = to6(r),
-    gi = to6(g),
-    bi = to6(b);
-  return 16 + 36 * ri + 6 * gi + bi;
-}
-
 const BASIC_FG = [
   [ANSI_CODES.BLACK, ANSI_CODES.FG_RESET, [0, 0, 0]],
   [ANSI_CODES.RED, ANSI_CODES.FG_RESET, [205, 0, 0]],
@@ -240,6 +148,7 @@ const BASIC_FG = [
   [ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET, [0, 255, 255]],
   [ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET, [255, 255, 255]],
 ];
+
 const BASIC_BG = [
   [ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET, [0, 0, 0]],
   [ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET, [205, 0, 0]],
@@ -259,95 +168,19 @@ const BASIC_BG = [
   [ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, [255, 255, 255]],
 ];
 
-function nearestBasicMeta(isBg, r, g, b) {
-  const list = isBg ? BASIC_BG : BASIC_FG;
-  let best = 0;
-  let bestD = Infinity;
-  for (let i = 0; i < list.length; i++) {
-    const d = distanceRGB([r, g, b], list[i][2]);
-    if (d < bestD) {
-      bestD = d;
-      best = i;
-    }
-  }
-  const [open, close] = list[best];
-  return { open, close, replace: open };
-}
-
-function metaFromRgb(isBg, r, g, b, level) {
-  if (level <= 0) return { open: '', close: '', replace: '' };
-  if (level === 1) {
-    return nearestBasicMeta(isBg, r, g, b);
-  }
-  if (level === 2) {
-    const idx = rgbToAnsi256(r, g, b);
-    const open = isBg ? `\x1b[48;5;${idx}m` : `\x1b[38;5;${idx}m`;
-    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
-    return { open, close, replace: open };
-  }
-  const open = isBg ? `\x1b[48;2;${r};${g};${b}m` : `\x1b[38;2;${r};${g};${b}m`;
-  const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
-  return { open, close, replace: open };
-}
-
-function metaFromAnsi256(isBg, n, level) {
-  if (level <= 0) return { open: '', close: '', replace: '' };
-  if (level >= 2) {
-    const open = isBg ? `\x1b[48;5;${n}m` : `\x1b[38;5;${n}m`;
-    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
-    return { open, close, replace: open };
-  }
-  let r = 0,
-    g = 0,
-    b = 0;
-  if (n >= 232) {
-    const c = 8 + (n - 232) * 10;
-    r = g = b = c;
-  } else if (n >= 16) {
-    const i = n - 16;
-    const ri = Math.floor(i / 36) % 6;
-    const gi = Math.floor(i / 6) % 6;
-    const bi = i % 6;
-    const to255 = v => (v === 0 ? 0 : Math.round((v * 255) / 5));
-    r = to255(ri);
-    g = to255(gi);
-    b = to255(bi);
-  } else {
-    const palette = isBg ? BASIC_BG : BASIC_FG;
-    const [open, close] = palette[n % palette.length];
-    return { open, close, replace: open };
-  }
-  return nearestBasicMeta(isBg, r, g, b);
-}
-
 const DYNAMIC_CACHE = new Map();
-const cacheKey = (kind, val, isBg, level, base) =>
+const buildCacheKey = (kind, val, isBg, level, base) =>
   `${kind}:${isBg ? 1 : 0}:${level}:${val}|${base.join(',')}`;
 
-// Fast ANSI escape matcher (CSI, OSC, etc.) used for stripColor
-// Covers common SGR/CSI sequences like \x1B[31m and resets, without heavy backtracking
 const ANSI_PATTERN = /\x1B\[[0-?]*[ -\/]*[@-~]/g;
 
-// Public: strip ANSI escape sequences from a string
 export function stripColor(input) {
   const s = `${input ?? ''}`;
   if (s.length === 0) return '';
   return s.replace(ANSI_PATTERN, '');
 }
 
-// Public: supportsColor helpers (chalk-like)
-export function getSupportsColor() {
-  const level = detectColorLevel();
-  return level > 0
-    ? { level, hasBasic: level >= 1, has256: level >= 2, has16m: level >= 3 }
-    : { level: 0, hasBasic: false, has256: false, has16m: false };
-}
-
-export const supportsColor = getSupportsColor();
-
-// Chainable fluent API (getter-based), minimal overhead
 const STYLE_META = {
-  // Modifiers
   reset: {
     open: ANSI_CODES.RESET,
     close: ANSI_CODES.RESET,
@@ -659,7 +492,105 @@ for (const key of Object.keys(STYLE_META)) {
   });
 }
 
-// Helper function to create cached dynamic color functions
+function metaFromRgb(isBg, r, g, b, level) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level === 1) {
+    return nearestBasicMeta(isBg, r, g, b, BASIC_BG, BASIC_FG);
+  }
+  if (level === 2) {
+    const idx = rgbToAnsi256(r, g, b);
+    const open = isBg ? `\x1b[48;5;${idx}m` : `\x1b[38;5;${idx}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  const open = isBg ? `\x1b[48;2;${r};${g};${b}m` : `\x1b[38;2;${r};${g};${b}m`;
+  const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+  return { open, close, replace: open };
+}
+
+function metaFromAnsi256(isBg, n, level) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level >= 2) {
+    const open = isBg ? `\x1b[48;5;${n}m` : `\x1b[38;5;${n}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  let r = 0,
+    g = 0,
+    b = 0;
+  if (n >= 232) {
+    const c = 8 + (n - 232) * 10;
+    r = g = b = c;
+  } else if (n >= 16) {
+    const i = n - 16;
+    const ri = Math.floor(i / 36) % 6;
+    const gi = Math.floor(i / 6) % 6;
+    const bi = i % 6;
+    const to255 = v => (v === 0 ? 0 : Math.round((v * 255) / 5));
+    r = to255(ri);
+    g = to255(gi);
+    b = to255(bi);
+  } else {
+    const palette = isBg ? BASIC_BG : BASIC_FG;
+    const [open, close] = palette[n % palette.length];
+    return { open, close, replace: open };
+  }
+  return nearestBasicMeta(isBg, r, g, b, BASIC_BG, BASIC_FG);
+}
+
+function detectColorLevel() {
+  const force = env.FORCE_COLOR;
+  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
+  if (typeof force !== 'undefined') {
+    if (force === '' || force === 'true') return 1;
+    const n = Number(force);
+    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
+  }
+  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
+  const term = env.TERM || '';
+  if (/256(color)?/i.test(term)) return 2;
+  if (p.platform === 'win32') return 1;
+  if ((p.stdout || {}).isTTY) return 1;
+  return 0;
+}
+
+function detectColorLevelForStream(stream) {
+  const force = env.FORCE_COLOR;
+  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
+  if (typeof force !== 'undefined') {
+    if (force === '' || force === 'true') return 1;
+    const n = Number(force);
+    if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
+  }
+  // Prefer Node stream getColorDepth if available
+  try {
+    const depth = typeof stream?.getColorDepth === 'function' ? stream.getColorDepth() : undefined;
+    if (typeof depth === 'number') {
+      if (depth >= 24) return 3;
+      if (depth >= 8) return 2;
+      if (depth >= 1) return 1;
+      return 0;
+    }
+  } catch {}
+  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
+  const term = env.TERM || '';
+  if (/256(color)?/i.test(term)) return 2;
+  if (p.platform === 'win32') return 1;
+  if (stream && stream.isTTY) return 1;
+  return 0;
+}
+
+export const DEFAULT_COLOR_LEVEL = detectColorLevel();
+
+export function getSupportsColor() {
+  const level = detectColorLevel();
+  return level > 0
+    ? { level, hasBasic: level >= 1, has256: level >= 2, has16m: level >= 3 }
+    : { level: 0, hasBasic: false, has256: false, has16m: false };
+}
+
+export const supportsColor = getSupportsColor();
+
 function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
   return {
     enumerable: false,
@@ -671,7 +602,7 @@ function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
           self && typeof self._aaLevel === 'number' ? self._aaLevel : detectColorLevel();
         const processedValue = valueProcessor(value);
         const meta = metaGenerator(isBg, processedValue, level);
-        const key = cacheKey(name, processedValue.toString(), isBg, level, base);
+        const key = buildCacheKey(name, processedValue.toString(), isBg, level, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
           makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
@@ -680,6 +611,9 @@ function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
     },
   };
 }
+
+Object.defineProperty(CHAIN_PROTO, 'ansi', createBasicAnsiFunction('ansi', BASIC_FG, false));
+Object.defineProperty(CHAIN_PROTO, 'bgAnsi', createBasicAnsiFunction('bgAnsi', BASIC_BG, true));
 
 // Expose dynamic color methods via chain prototype
 Object.defineProperties(CHAIN_PROTO, {
@@ -709,88 +643,7 @@ Object.defineProperties(CHAIN_PROTO, {
   ),
 });
 
-// Additional dynamic color builders and simple color space conversions
-function clamp01(x) {
-  return x < 0 ? 0 : x > 1 ? 1 : x;
-}
-function hslToRgb(h, s, l) {
-  h = ((h % 360) + 360) % 360;
-  s = clamp01(s / 100);
-  l = clamp01(l / 100);
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const hp = h / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r = 0,
-    g = 0,
-    b = 0;
-  if (hp < 1) {
-    r = c;
-    g = x;
-  } else if (hp < 2) {
-    r = x;
-    g = c;
-  } else if (hp < 3) {
-    g = c;
-    b = x;
-  } else if (hp < 4) {
-    g = x;
-    b = c;
-  } else if (hp < 5) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-  const m = l - c / 2;
-  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
-}
-function hsvToRgb(h, s, v) {
-  h = ((h % 360) + 360) % 360;
-  s = clamp01(s / 100);
-  v = clamp01(v / 100);
-  const c = v * s;
-  const hp = h / 60;
-  const x = c * (1 - Math.abs((hp % 2) - 1));
-  let r = 0,
-    g = 0,
-    b = 0;
-  if (hp < 1) {
-    r = c;
-    g = x;
-  } else if (hp < 2) {
-    r = x;
-    g = c;
-  } else if (hp < 3) {
-    g = c;
-    b = x;
-  } else if (hp < 4) {
-    g = x;
-    b = c;
-  } else if (hp < 5) {
-    r = x;
-    b = c;
-  } else {
-    r = c;
-    b = x;
-  }
-  const m = v - c;
-  return [Math.round((r + m) * 255), Math.round((g + m) * 255), Math.round((b + m) * 255)];
-}
-function hwbToRgb(h, w, bl) {
-  h = ((h % 360) + 360) % 360;
-  w = clamp01(w / 100);
-  bl = clamp01(bl / 100);
-  const [ri, gi, bi] = hsvToRgb(h, 100, 100).map(x => x / 255);
-  const inv = w + bl;
-  const f = inv > 1 ? 1 / inv : 1;
-  const r = (ri * (1 - w - bl) + w) * 255 * f;
-  const g = (gi * (1 - w - bl) + w) * 255 * f;
-  const b = (bi * (1 - w - bl) + w) * 255 * f;
-  return [Math.round(r), Math.round(g), Math.round(b)];
-}
-
-function installDynamicBuilder(name, toRgb, isBg) {
+function addDynamicBuilder(name, toRgb, isBg) {
   Object.defineProperty(CHAIN_PROTO, name, {
     enumerable: false,
     get() {
@@ -801,7 +654,7 @@ function installDynamicBuilder(name, toRgb, isBg) {
         const level =
           self && typeof self._aaLevel === 'number' ? self._aaLevel : detectColorLevel();
         const meta = metaFromRgb(!!isBg, r, g, b, level);
-        const key = cacheKey(name, `${r},${g},${b}`, !!isBg, level, base);
+        const key = buildCacheKey(name, `${r},${g},${b}`, !!isBg, level, base);
         const cached = DYNAMIC_CACHE.get(key);
         if (cached) return cached;
         const fn = makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen));
@@ -812,16 +665,15 @@ function installDynamicBuilder(name, toRgb, isBg) {
   });
 }
 
-installDynamicBuilder('rgb', (r, g, b) => [r | 0, g | 0, b | 0], false);
-installDynamicBuilder('bgRgb', (r, g, b) => [r | 0, g | 0, b | 0], true);
-installDynamicBuilder('hsl', (h, s, l) => hslToRgb(h, s, l), false);
-installDynamicBuilder('bgHsl', (h, s, l) => hslToRgb(h, s, l), true);
-installDynamicBuilder('hsv', (h, s, v) => hsvToRgb(h, s, v), false);
-installDynamicBuilder('bgHsv', (h, s, v) => hsvToRgb(h, s, v), true);
-installDynamicBuilder('hwb', (h, w, b) => hwbToRgb(h, w, b), false);
-installDynamicBuilder('bgHwb', (h, w, b) => hwbToRgb(h, w, b), true);
+addDynamicBuilder('rgb', (r, g, b) => [r | 0, g | 0, b | 0], false);
+addDynamicBuilder('bgRgb', (r, g, b) => [r | 0, g | 0, b | 0], true);
+addDynamicBuilder('hsl', (h, s, l) => hslToRgb(h, s, l), false);
+addDynamicBuilder('bgHsl', (h, s, l) => hslToRgb(h, s, l), true);
+addDynamicBuilder('hsv', (h, s, v) => hsvToRgb(h, s, v), false);
+addDynamicBuilder('bgHsv', (h, s, v) => hsvToRgb(h, s, v), true);
+addDynamicBuilder('hwb', (h, w, b) => hwbToRgb(h, w, b), false);
+addDynamicBuilder('bgHwb', (h, w, b) => hwbToRgb(h, w, b), true);
 
-// Helper function for basic ANSI color functions
 function createBasicAnsiFunction(name, palette, isBg) {
   return {
     enumerable: false,
@@ -832,7 +684,7 @@ function createBasicAnsiFunction(name, palette, isBg) {
         const idx = (n | 0) % 16;
         const paletteEntry = palette[idx];
         const meta = { open: paletteEntry[0], close: paletteEntry[1], replace: paletteEntry[0] };
-        const key = cacheKey(name, idx, isBg, (self && self._aaLevel) || 1, base);
+        const key = buildCacheKey(name, idx, isBg, (self && self._aaLevel) || 1, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
           makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
@@ -842,75 +694,861 @@ function createBasicAnsiFunction(name, palette, isBg) {
   };
 }
 
-Object.defineProperty(CHAIN_PROTO, 'ansi', createBasicAnsiFunction('ansi', BASIC_FG, false));
-Object.defineProperty(CHAIN_PROTO, 'bgAnsi', createBasicAnsiFunction('bgAnsi', BASIC_BG, true));
+const LAZY_TOKEN = Symbol('aurora-lazy');
 
-// Callable root factory with getters and instance-level options
-export function createAurora(options = {}) {
-  const context = {
-    _aaStyles: [],
-    _aaLevel:
-      typeof options.level === 'number'
-        ? options.level
-        : options.stream
-          ? detectColorLevelForStream(options.stream)
-          : DEFAULT_COLOR_LEVEL,
-    _aaPerLineReopen: !!options.perLineReopen,
-    _aaJoinArgs: options.joinArgs !== false,
-  };
-
-  function root() {
-    // Tagged template support: root`a ${b} c`
-    if (Array.isArray(arguments[0]) && Object.prototype.hasOwnProperty.call(arguments[0], 'raw')) {
-      const strings = arguments[0];
-      const values = Array.prototype.slice.call(arguments, 1);
-      let out = '';
-      for (let i = 0; i < strings.length; i++) {
-        out += strings[i];
-        if (i < values.length) out += `${values[i]}`;
-      }
-      return out;
-    }
-    if (context._aaJoinArgs && arguments.length > 1) {
-      let combined = '';
-      for (let i = 0; i < arguments.length; i++) {
-        if (i) combined += ' ';
-        combined += `${arguments[i] ?? ''}`;
-      }
-      return combined;
-    }
-    return `${arguments[0] ?? ''}`;
-  }
-
-  // Attach chain proto for getters and dynamic builders
-  Object.setPrototypeOf(root, CHAIN_PROTO);
-  // Attach instance context fields so getters can read level/per-line flags
-  Object.assign(root, context);
-  Object.defineProperty(root, 'level', {
-    get() {
-      return this._aaLevel;
-    },
-    set(v) {
-      this._aaLevel = v | 0;
-    },
-  });
-  Object.defineProperty(root, 'supportsColor', {
-    get() {
-      return this._aaLevel > 0;
-    },
-  });
-  return root;
+function createLazyNode(type, value) {
+  return { type, value };
 }
 
-export function createAnsiAuroraLazy(enabled = isColorSupported) {
-  const level = enabled ? detectColorLevel() : 0;
-  const supportsColor = enabled ? getSupportsColor() : false;
+function createLazyString(root) {
+  const self = {
+    [LAZY_TOKEN]: true,
+    _root: root,
+    toString() {
+      if (self._root.type === 'wrap') {
+        const child = self._root.value.child;
+        if (child.type === 'text') {
+          const style = self._root.value.style;
+          return style.open + child.value + style.close;
+        }
+      }
 
-  if (!enabled) {
+      const parts = [];
+      const renderStack = [self._root, 0];
+      const styleStack = [];
+
+      while (renderStack.length) {
+        const state = renderStack.pop();
+        const node = renderStack.pop();
+        if (node.type === 'text') {
+          parts.push(node.value);
+          continue;
+        }
+        const style = node.value.style;
+        if (state === 0) {
+          parts.push(style.open);
+          styleStack.push(style);
+          renderStack.push(node, 1);
+          renderStack.push(node.value.child, 0);
+        } else {
+          styleStack.pop();
+          parts.push(style.close);
+          // If this close resets a category, re-open the nearest outer style with same group
+          if (style.groupKey === 'reset') {
+            // Reset-all: restore all active outers in order
+            for (let i = 0; i < styleStack.length; i++) {
+              parts.push(styleStack[i].open);
+            }
+          } else {
+            // Find the most recent outer style of the same type (color, bg, etc.)
+            for (let i = styleStack.length - 1; i >= 0; i--) {
+              const outer = styleStack[i];
+              if (outer.groupKey === style.groupKey) {
+                parts.push(outer.open);
+                break;
+              }
+            }
+          }
+        }
+      }
+      return parts.join('');
+    },
+    [Symbol.toPrimitive]() {
+      return self.toString();
+    },
+  };
+  return self;
+}
+
+function isLazyString(value) {
+  return !!(value && value[LAZY_TOKEN]);
+}
+
+function asLazyNode(input) {
+  return isLazyString(input) ? input._root : createLazyNode('text', `${input}`);
+}
+
+const makeStyle = (open, close) => {
+  // Categorize styles by their reset type for proper nesting restoration
+  let groupKey;
+  if (close === ANSI_CODES.FG_RESET) {
+    groupKey = 'color'; // All foreground colors share this group
+  } else if (close === ANSI_CODES.BG_RESET) {
+    groupKey = 'bg'; // All background colors share this group
+  } else if (close === ANSI_CODES.RESET) {
+    groupKey = 'reset'; // Reset-all
+  } else {
+    groupKey = close; // Individual style resets (bold, italic, etc.)
+  }
+  return { open, close, groupKey };
+};
+
+const LAZY_COLORS = {
+  reset: { ...makeStyle(ANSI_CODES.RESET, ANSI_CODES.RESET), replace: ANSI_CODES.RESET },
+  bold: {
+    ...makeStyle(ANSI_CODES.BOLD_OPEN, ANSI_CODES.BOLD_CLOSE),
+    replace: ANSI_CODES.BOLD_REPLACE,
+  },
+  dim: { ...makeStyle(ANSI_CODES.DIM_OPEN, ANSI_CODES.DIM_CLOSE), replace: ANSI_CODES.DIM_REPLACE },
+  italic: {
+    ...makeStyle(ANSI_CODES.ITALIC_OPEN, ANSI_CODES.ITALIC_CLOSE),
+    replace: ANSI_CODES.ITALIC_OPEN,
+  },
+  underline: {
+    ...makeStyle(ANSI_CODES.UNDERLINE_OPEN, ANSI_CODES.UNDERLINE_CLOSE),
+    replace: ANSI_CODES.UNDERLINE_OPEN,
+  },
+  blink: {
+    ...makeStyle(ANSI_CODES.BLINK_OPEN, ANSI_CODES.BLINK_CLOSE),
+    replace: ANSI_CODES.BLINK_OPEN,
+  },
+  reverse: {
+    ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
+    replace: ANSI_CODES.REVERSE_OPEN,
+  },
+  hidden: {
+    ...makeStyle(ANSI_CODES.HIDDEN_OPEN, ANSI_CODES.HIDDEN_CLOSE),
+    replace: ANSI_CODES.HIDDEN_OPEN,
+  },
+  strikethrough: {
+    ...makeStyle(ANSI_CODES.STRIKETHROUGH_OPEN, ANSI_CODES.STRIKETHROUGH_CLOSE),
+    replace: ANSI_CODES.STRIKETHROUGH_OPEN,
+  },
+  black: { ...makeStyle(ANSI_CODES.BLACK, ANSI_CODES.FG_RESET), replace: ANSI_CODES.BLACK },
+  red: { ...makeStyle(ANSI_CODES.RED, ANSI_CODES.FG_RESET), replace: ANSI_CODES.RED },
+  green: { ...makeStyle(ANSI_CODES.GREEN, ANSI_CODES.FG_RESET), replace: ANSI_CODES.GREEN },
+  yellow: { ...makeStyle(ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET), replace: ANSI_CODES.YELLOW },
+  blue: { ...makeStyle(ANSI_CODES.BLUE, ANSI_CODES.FG_RESET), replace: ANSI_CODES.BLUE },
+  magenta: { ...makeStyle(ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET), replace: ANSI_CODES.MAGENTA },
+  cyan: { ...makeStyle(ANSI_CODES.CYAN, ANSI_CODES.FG_RESET), replace: ANSI_CODES.CYAN },
+  white: { ...makeStyle(ANSI_CODES.WHITE, ANSI_CODES.FG_RESET), replace: ANSI_CODES.WHITE },
+  gray: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLACK,
+  },
+  grey: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLACK,
+  },
+  brightBlack: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLACK,
+  },
+  brightRed: {
+    ...makeStyle(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_RED,
+  },
+  brightGreen: {
+    ...makeStyle(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_GREEN,
+  },
+  brightYellow: {
+    ...makeStyle(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_YELLOW,
+  },
+  brightBlue: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLUE,
+  },
+  brightMagenta: {
+    ...makeStyle(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_MAGENTA,
+  },
+  brightCyan: {
+    ...makeStyle(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_CYAN,
+  },
+  brightWhite: {
+    ...makeStyle(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_WHITE,
+  },
+  bgBlack: { ...makeStyle(ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_BLACK },
+  bgRed: { ...makeStyle(ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_RED },
+  bgGreen: { ...makeStyle(ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_GREEN },
+  bgYellow: {
+    ...makeStyle(ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_YELLOW,
+  },
+  bgBlue: { ...makeStyle(ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_BLUE },
+  bgMagenta: {
+    ...makeStyle(ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_MAGENTA,
+  },
+  bgCyan: { ...makeStyle(ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_CYAN },
+  bgWhite: { ...makeStyle(ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_WHITE },
+  bgBrightBlack: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_BLACK,
+  },
+  bgBrightRed: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_RED,
+  },
+  bgBrightGreen: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_GREEN,
+  },
+  bgBrightYellow: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_YELLOW,
+  },
+
+  bgBrightMagenta: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_MAGENTA,
+  },
+  bgBrightCyan: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_CYAN,
+  },
+  bgBrightWhite: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_WHITE,
+  },
+  inverse: {
+    ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
+    replace: ANSI_CODES.REVERSE_OPEN,
+  },
+  // Bright color aliases (needed for chaining)
+  redBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_RED,
+  },
+  greenBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_GREEN,
+  },
+  yellowBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_YELLOW,
+  },
+  blueBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLUE,
+  },
+  magentaBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_MAGENTA,
+  },
+  cyanBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_CYAN,
+  },
+  whiteBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_WHITE,
+  },
+  blackBright: {
+    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
+    replace: ANSI_CODES.BRIGHT_BLACK,
+  },
+  // Bright background color aliases (needed for chaining)
+  bgRedBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_RED,
+  },
+  bgGreenBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_GREEN,
+  },
+  bgYellowBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_YELLOW,
+  },
+  bgBlueBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_BLUE,
+  },
+  bgMagentaBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_MAGENTA,
+  },
+  bgCyanBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_CYAN,
+  },
+  bgWhiteBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_WHITE,
+  },
+  bgBlackBright: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_BLACK,
+  },
+  // Background gray/grey aliases (needed for chaining)
+  bgGray: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_BLACK,
+  },
+  bgGrey: {
+    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
+    replace: ANSI_CODES.BG_BRIGHT_BLACK,
+  },
+};
+
+const STYLES_CACHE = new Map();
+
+function createNewLazyChain(styles = []) {
+  const openCombined = styles.map(s => s.open).join('');
+  const closeCombined = styles
+    .map(s => s.close)
+    .reverse()
+    .join('');
+
+  const chainFunction = function (input) {
+    if (isLazyString(input)) {
+      // Handle lazy strings with AST building
+      let result = input._root;
+      for (const style of styles) {
+        result = createLazyNode('wrap', {
+          style: makeStyle(style.open, style.close),
+          child: result,
+        });
+      }
+      return createLazyString(result);
+    }
+
+    // Ultra-fast string coercion: avoid template literal overhead
+    const str = input + '';
+    if (str.length === 0) return '';
+    if (styles.length === 0) return str;
+
+    // Bitwise ANSI check: ~ operator for micro-optimization
+    const hasAnsi = ~str.indexOf('\x1b');
+    if (!hasAnsi) {
+      // Fast path: simple concatenation (like eager)
+      return openCombined + str + closeCombined;
+    }
+
+    let result = str;
+    for (let i = 0; i < styles.length; i++) {
+      const style = styles[i];
+      result = replaceStyles(result, style.open, style.close, style.replace);
+    }
+    return result;
+  };
+
+  const styleProps = {};
+  const styleNames = Object.keys(LAZY_COLORS);
+
+  for (let i = 0; i < styleNames.length; i++) {
+    const name = styleNames[i];
+    const style = LAZY_COLORS[name];
+
+    styleProps[name] = {
+      get() {
+        // Use cache for common combinations
+        const newStyles = [...styles, style];
+        const cacheKey = newStyles.map(s => s.open).join(',');
+
+        if (newStyles.length <= 3 && STYLES_CACHE.has(cacheKey)) {
+          const cached = STYLES_CACHE.get(cacheKey);
+          // Apply property caching technique from eager branch
+          cacheProperty(this, name, cached);
+          return cached;
+        }
+
+        const newChain = createNewLazyChain(newStyles);
+
+        // Cache short chains
+        if (newStyles.length <= 3) {
+          STYLES_CACHE.set(cacheKey, newChain);
+        }
+
+        cacheProperty(this, name, newChain);
+
+        return newChain;
+      },
+      enumerable: true,
+      configurable: true, // Must be configurable to allow defineProperty caching
+    };
+  }
+
+  return Object.defineProperties(chainFunction, styleProps);
+}
+
+function makeLazyFormatter(open, close) {
+  const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
+  const replace = styleName ? LAZY_COLORS[styleName].replace : open;
+
+  // Inline optimized formatter for micro-optimization (avoid function call overhead)
+  const optimizedFormatterString = `
+    return function optimizedFormatter(input) {
+      const str = (typeof input === 'string') ? input : String(input);
+      if (str.length === 0) return '';
+      const hasAnsi = ~str.indexOf('\\x1b');
+      if (!hasAnsi) {
+        return '${open}' + str + '${close}';
+      }
+      return formatter(input, '${open}', '${close}', '${replace}');
+    }
+  `;
+  const fastFormatter = new Function('formatter', optimizedFormatterString)(replaceStyles);
+
+  // Ensure consistent hidden class by adding identical properties in same order
+  fastFormatter.open = open;
+  fastFormatter.close = close;
+  fastFormatter.replace = replace;
+  fastFormatter._optimized = true;
+
+  // Use pre-computed style for chaining
+  const style = styleName ? LAZY_COLORS[styleName] : { open, close };
+
+  // Add chainable properties using optimized Strategy Pattern (lazy getters)
+  const styleNames = Object.keys(LAZY_COLORS);
+  for (let i = 0; i < styleNames.length; i++) {
+    const name = styleNames[i];
+    Object.defineProperty(fastFormatter, name, {
+      get() {
+        // Create optimized 2-style chain directly
+        const newStyles = [style, LAZY_COLORS[name]];
+        const cacheKey = newStyles.map(s => s.open).join(',');
+
+        // Check cache first for common 2-style combinations
+        if (STYLES_CACHE.has(cacheKey)) {
+          const cached = STYLES_CACHE.get(cacheKey);
+          // Apply property caching technique from eager branch
+          cacheProperty(this, name, cached);
+          return cached;
+        }
+
+        // Create optimized chain for exactly 2 styles - direct approach like eager branch
+        const style1 = newStyles[0];
+        const style2 = newStyles[1];
+        const openCombined = style1.open + style2.open;
+        const closeCombined = style2.close + style1.close;
+
+        const chainFunction = function (input) {
+          if (isLazyString(input)) {
+            // Handle lazy strings with AST building
+            let result = input._root;
+            result = createLazyNode('wrap', {
+              style: makeStyle(style1.open, style1.close),
+              child: result,
+            });
+            result = createLazyNode('wrap', {
+              style: makeStyle(style2.open, style2.close),
+              child: result,
+            });
+            return createLazyString(result);
+          }
+
+          // Ultra-fast string coercion: avoid template literal overhead
+          const str = typeof input === 'string' ? input : String(input);
+          if (str.length === 0) return '';
+
+          // Bitwise ANSI check: ~ operator for micro-optimization
+          const hasAnsi = ~str.indexOf('\x1b');
+          if (!hasAnsi && style1.close !== style2.close) {
+            // Fast path: no ANSI codes and no style conflicts
+            return openCombined + str + closeCombined;
+          }
+
+          // Nested/conflict path: use formatter for correctness
+          // Apply in reverse order: style2 (innermost), then style1 (outermost)
+          // Use pre-computed replace values (no runtime fallback needed)
+          let result = replaceStyles(str, style2.open, style2.close, style2.replace);
+          result = replaceStyles(result, style1.open, style1.close, style1.replace);
+          return result;
+        };
+
+        // Add further chaining capabilities with property caching
+        const chainStyleProps = {};
+        for (let j = 0; j < styleNames.length; j++) {
+          const nextName = styleNames[j];
+          chainStyleProps[nextName] = {
+            get() {
+              const result = createNewLazyChain([...newStyles, LAZY_COLORS[nextName]]);
+              // Apply property caching technique
+              cacheProperty(this, nextName, result);
+              return result;
+            },
+            enumerable: true,
+            configurable: true, // Must be configurable for property caching
+          };
+        }
+
+        const optimizedChain = Object.defineProperties(chainFunction, chainStyleProps);
+
+        // Cache this 2-style combination
+        STYLES_CACHE.set(cacheKey, optimizedChain);
+
+        // Apply property caching technique to main property
+        cacheProperty(this, name, optimizedChain);
+
+        return optimizedChain;
+      },
+      enumerable: true,
+      configurable: true, // Must be configurable for property caching
+    });
+  }
+
+  return fastFormatter;
+}
+
+class Instance {
+  constructor(options = {}) {
+    const level = options.level ?? detectColorLevel();
+    const enabled = level > 0;
+
+    this.redBright = makeLazyFormatter(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET);
+    this.greenBright = makeLazyFormatter(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET);
+    this.yellowBright = makeLazyFormatter(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET);
+    this.blueBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET);
+    this.magentaBright = makeLazyFormatter(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET);
+    this.cyanBright = makeLazyFormatter(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET);
+    this.whiteBright = makeLazyFormatter(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET);
+    this.blackBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET);
+    this.bgRedBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET);
+    this.bgGreenBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET);
+    this.bgYellowBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET);
+    this.bgBlueBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET);
+    this.bgMagentaBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET);
+    this.bgCyanBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET);
+    this.bgWhiteBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET);
+    this.bgBlackBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET);
+    this.inverse = makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE);
+    // PICOCOLORS-STYLE Advanced color functions for Instance class
+    if (enabled) {
+      this.hex = color => {
+        const hex = color.replace('#', '');
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgHex = color => {
+        const hex = color.replace('#', '');
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.rgb = (r, g, b) => {
+        const open = `\x1b[38;2;${r | 0};${g | 0};${b | 0}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgRgb = (r, g, b) => {
+        const open = `\x1b[48;2;${r | 0};${g | 0};${b | 0}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.hsl = (h, s, l) => {
+        h = h % 360;
+        s = s / 100;
+        l = l / 100;
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r, g, b;
+        if (h < 60) {
+          r = c;
+          g = x;
+          b = 0;
+        } else if (h < 120) {
+          r = x;
+          g = c;
+          b = 0;
+        } else if (h < 180) {
+          r = 0;
+          g = c;
+          b = x;
+        } else if (h < 240) {
+          r = 0;
+          g = x;
+          b = c;
+        } else if (h < 300) {
+          r = x;
+          g = 0;
+          b = c;
+        } else {
+          r = c;
+          g = 0;
+          b = x;
+        }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgHsl = (h, s, l) => {
+        h = h % 360;
+        s = s / 100;
+        l = l / 100;
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r, g, b;
+        if (h < 60) {
+          r = c;
+          g = x;
+          b = 0;
+        } else if (h < 120) {
+          r = x;
+          g = c;
+          b = 0;
+        } else if (h < 180) {
+          r = 0;
+          g = c;
+          b = x;
+        } else if (h < 240) {
+          r = 0;
+          g = x;
+          b = c;
+        } else if (h < 300) {
+          r = x;
+          g = 0;
+          b = c;
+        } else {
+          r = c;
+          g = 0;
+          b = x;
+        }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.hsv = (h, s, v) => {
+        h = h % 360;
+        s = s / 100;
+        v = v / 100;
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r, g, b;
+        if (h < 60) {
+          r = c;
+          g = x;
+          b = 0;
+        } else if (h < 120) {
+          r = x;
+          g = c;
+          b = 0;
+        } else if (h < 180) {
+          r = 0;
+          g = c;
+          b = x;
+        } else if (h < 240) {
+          r = 0;
+          g = x;
+          b = c;
+        } else if (h < 300) {
+          r = x;
+          g = 0;
+          b = c;
+        } else {
+          r = c;
+          g = 0;
+          b = x;
+        }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgHsv = (h, s, v) => {
+        h = h % 360;
+        s = s / 100;
+        v = v / 100;
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r, g, b;
+        if (h < 60) {
+          r = c;
+          g = x;
+          b = 0;
+        } else if (h < 120) {
+          r = x;
+          g = c;
+          b = 0;
+        } else if (h < 180) {
+          r = 0;
+          g = c;
+          b = x;
+        } else if (h < 240) {
+          r = 0;
+          g = x;
+          b = c;
+        } else if (h < 300) {
+          r = x;
+          g = 0;
+          b = c;
+        } else {
+          r = c;
+          g = 0;
+          b = x;
+        }
+        r = Math.round((r + m) * 255);
+        g = Math.round((g + m) * 255);
+        b = Math.round((b + m) * 255);
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.hwb = (h, w, bl) => {
+        h = h % 360;
+        w = w / 100;
+        bl = bl / 100;
+        let r, g, b;
+        if (w + bl >= 1) {
+          const gray = Math.round((w / (w + bl)) * 255);
+          r = g = b = gray;
+        } else {
+          const c = (1 - bl) * (1 - w);
+          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+          const m = w;
+          if (h < 60) {
+            r = c;
+            g = x;
+            b = 0;
+          } else if (h < 120) {
+            r = x;
+            g = c;
+            b = 0;
+          } else if (h < 180) {
+            r = 0;
+            g = c;
+            b = x;
+          } else if (h < 240) {
+            r = 0;
+            g = x;
+            b = c;
+          } else if (h < 300) {
+            r = x;
+            g = 0;
+            b = c;
+          } else {
+            r = c;
+            g = 0;
+            b = x;
+          }
+          r = Math.round((r + m) * 255);
+          g = Math.round((g + m) * 255);
+          b = Math.round((b + m) * 255);
+        }
+        const open = `\x1b[38;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgHwb = (h, w, bl) => {
+        h = h % 360;
+        w = w / 100;
+        bl = bl / 100;
+        let r, g, b;
+        if (w + bl >= 1) {
+          const gray = Math.round((w / (w + bl)) * 255);
+          r = g = b = gray;
+        } else {
+          const c = (1 - bl) * (1 - w);
+          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+          const m = w;
+          if (h < 60) {
+            r = c;
+            g = x;
+            b = 0;
+          } else if (h < 120) {
+            r = x;
+            g = c;
+            b = 0;
+          } else if (h < 180) {
+            r = 0;
+            g = c;
+            b = x;
+          } else if (h < 240) {
+            r = 0;
+            g = x;
+            b = c;
+          } else if (h < 300) {
+            r = x;
+            g = 0;
+            b = c;
+          } else {
+            r = c;
+            g = 0;
+            b = x;
+          }
+          r = Math.round((r + m) * 255);
+          g = Math.round((g + m) * 255);
+          b = Math.round((b + m) * 255);
+        }
+        const open = `\x1b[48;2;${r};${g};${b}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.ansi256 = code => {
+        const open = `\x1b[38;5;${code | 0}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgAnsi256 = code => {
+        const open = `\x1b[48;5;${code | 0}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+      this.ansi = code => {
+        const open = `\x1b[${30 + (code | 0)}m`;
+        return str => (str ? open + str + '\x1b[39m' : '');
+      };
+      this.bgAnsi = code => {
+        const open = `\x1b[${40 + (code | 0)}m`;
+        return str => (str ? open + str + '\x1b[49m' : '');
+      };
+    } else {
+      // No-op versions
+      this.hex = () => str => str || '';
+      this.bgHex = () => str => str || '';
+      this.rgb = () => str => str || '';
+      this.bgRgb = () => str => str || '';
+      this.hsl = () => str => str || '';
+      this.bgHsl = () => str => str || '';
+      this.hsv = () => str => str || '';
+      this.bgHsv = () => str => str || '';
+      this.hwb = () => str => str || '';
+      this.bgHwb = () => str => str || '';
+      this.ansi256 = () => str => str || '';
+      this.bgAnsi256 = () => str => str || '';
+      this.ansi = () => str => str || '';
+      this.bgAnsi = () => str => str || '';
+    }
+
+    this.level = level;
+    this.supportsColor = enabled ? getSupportsColor() : false;
+    this.isColorSupported = enabled;
+  }
+}
+
+export function createAnsiAuroraLazy(arg = isColorSupported) {
+  // Back-compat: accept boolean to force enable/disable, or options object
+  const options = typeof arg === 'object' && arg !== null ? arg : {};
+  const forceEnabled = typeof arg === 'boolean' ? arg : undefined;
+
+  // Determine level using the same precedence as createAurora
+  // 1) If explicitly disabled (forceEnabled === false) => 0
+  // 2) If options.level is a number => use it
+  // 3) If options.stream provided => detect from stream
+  // 4) Else => detect from process
+  let level;
+  if (forceEnabled === false) {
+    level = 0;
+  } else if (typeof options.level === 'number') {
+    level = options.level | 0;
+  } else if (options.stream) {
+    level = detectColorLevelForStream(options.stream);
+  } else {
+    level = detectColorLevel();
+  }
+
+  const isEnabled = level > 0;
+  const supportsColor = isEnabled
+    ? { level, hasBasic: level >= 1, has256: level >= 2, has16m: level >= 3 }
+    : false;
+
+  if (!isEnabled) {
     const noopLazy = input => createLazyString(asLazyNode(input));
 
     const noopInstance = {
-      isColorSupported: enabled,
+      isColorSupported: isEnabled,
       level: level,
       supportsColor: supportsColor,
 
@@ -983,7 +1621,6 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
       // Style aliases
       inverse: noopLazy,
 
-      // PICOCOLORS-STYLE Advanced color functions (no-op versions - simple functions)
       hex: () => str => str || '',
       bgHex: () => str => str || '',
       rgb: () => str => str || '',
@@ -1009,7 +1646,7 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
   }
 
   const instance = {
-    isColorSupported: enabled,
+    isColorSupported: isEnabled,
     level: level,
     supportsColor: supportsColor,
 
@@ -1467,855 +2104,17 @@ export function createAnsiAuroraLazy(enabled = isColorSupported) {
   return Object.freeze(instance);
 }
 
-const LAZY_TOKEN = Symbol('aurora-lazy');
-
-const createLazyNode = (type, value) => ({ type, value });
-
-const createLazyString = root => {
-  const self = {
-    [LAZY_TOKEN]: true,
-    _root: root,
-    toString() {
-      if (self._root.type === 'wrap') {
-        const child = self._root.value.child;
-        if (child.type === 'text') {
-          const style = self._root.value.style;
-          return style.open + child.value + style.close;
-        }
-      }
-
-      const parts = [];
-      const renderStack = [self._root, 0];
-      const styleStack = [];
-
-      while (renderStack.length) {
-        const state = renderStack.pop();
-        const node = renderStack.pop();
-        if (node.type === 'text') {
-          parts.push(node.value);
-          continue;
-        }
-        const style = node.value.style;
-        if (state === 0) {
-          parts.push(style.open);
-          styleStack.push(style);
-          renderStack.push(node, 1);
-          renderStack.push(node.value.child, 0);
-        } else {
-          styleStack.pop();
-          parts.push(style.close);
-          // If this close resets a category, re-open the nearest outer style with same group
-          if (style.groupKey === 'reset') {
-            // Reset-all: restore all active outers in order
-            for (let i = 0; i < styleStack.length; i++) {
-              parts.push(styleStack[i].open);
-            }
-          } else {
-            // Find the most recent outer style of the same type (color, bg, etc.)
-            for (let i = styleStack.length - 1; i >= 0; i--) {
-              const outer = styleStack[i];
-              if (outer.groupKey === style.groupKey) {
-                parts.push(outer.open);
-                break;
-              }
-            }
-          }
-        }
-      }
-      return parts.join('');
-    },
-    [Symbol.toPrimitive]() {
-      return self.toString();
-    },
-  };
-  return self;
-};
-
-const isLazyString = value => !!(value && value[LAZY_TOKEN]);
-
-const asLazyNode = input =>
-  isLazyString(input) ? input._root : createLazyNode('text', `${input}`);
-
-const makeStyle = (open, close) => {
-  // Categorize styles by their reset type for proper nesting restoration
-  let groupKey;
-  if (close === ANSI_CODES.FG_RESET) {
-    groupKey = 'color'; // All foreground colors share this group
-  } else if (close === ANSI_CODES.BG_RESET) {
-    groupKey = 'bg'; // All background colors share this group
-  } else if (close === ANSI_CODES.RESET) {
-    groupKey = 'reset'; // Reset-all
-  } else {
-    groupKey = close; // Individual style resets (bold, italic, etc.)
-  }
-  return { open, close, groupKey };
-};
-
-const LAZY_COLORS = {
-  reset: { ...makeStyle(ANSI_CODES.RESET, ANSI_CODES.RESET), replace: ANSI_CODES.RESET },
-  bold: {
-    ...makeStyle(ANSI_CODES.BOLD_OPEN, ANSI_CODES.BOLD_CLOSE),
-    replace: ANSI_CODES.BOLD_REPLACE,
-  },
-  dim: { ...makeStyle(ANSI_CODES.DIM_OPEN, ANSI_CODES.DIM_CLOSE), replace: ANSI_CODES.DIM_REPLACE },
-  italic: {
-    ...makeStyle(ANSI_CODES.ITALIC_OPEN, ANSI_CODES.ITALIC_CLOSE),
-    replace: ANSI_CODES.ITALIC_OPEN,
-  },
-  underline: {
-    ...makeStyle(ANSI_CODES.UNDERLINE_OPEN, ANSI_CODES.UNDERLINE_CLOSE),
-    replace: ANSI_CODES.UNDERLINE_OPEN,
-  },
-  blink: {
-    ...makeStyle(ANSI_CODES.BLINK_OPEN, ANSI_CODES.BLINK_CLOSE),
-    replace: ANSI_CODES.BLINK_OPEN,
-  },
-  reverse: {
-    ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
-    replace: ANSI_CODES.REVERSE_OPEN,
-  },
-  hidden: {
-    ...makeStyle(ANSI_CODES.HIDDEN_OPEN, ANSI_CODES.HIDDEN_CLOSE),
-    replace: ANSI_CODES.HIDDEN_OPEN,
-  },
-  strikethrough: {
-    ...makeStyle(ANSI_CODES.STRIKETHROUGH_OPEN, ANSI_CODES.STRIKETHROUGH_CLOSE),
-    replace: ANSI_CODES.STRIKETHROUGH_OPEN,
-  },
-  black: { ...makeStyle(ANSI_CODES.BLACK, ANSI_CODES.FG_RESET), replace: ANSI_CODES.BLACK },
-  red: { ...makeStyle(ANSI_CODES.RED, ANSI_CODES.FG_RESET), replace: ANSI_CODES.RED },
-  green: { ...makeStyle(ANSI_CODES.GREEN, ANSI_CODES.FG_RESET), replace: ANSI_CODES.GREEN },
-  yellow: { ...makeStyle(ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET), replace: ANSI_CODES.YELLOW },
-  blue: { ...makeStyle(ANSI_CODES.BLUE, ANSI_CODES.FG_RESET), replace: ANSI_CODES.BLUE },
-  magenta: { ...makeStyle(ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET), replace: ANSI_CODES.MAGENTA },
-  cyan: { ...makeStyle(ANSI_CODES.CYAN, ANSI_CODES.FG_RESET), replace: ANSI_CODES.CYAN },
-  white: { ...makeStyle(ANSI_CODES.WHITE, ANSI_CODES.FG_RESET), replace: ANSI_CODES.WHITE },
-  gray: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLACK,
-  },
-  grey: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLACK,
-  },
-  brightBlack: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLACK,
-  },
-  brightRed: {
-    ...makeStyle(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_RED,
-  },
-  brightGreen: {
-    ...makeStyle(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_GREEN,
-  },
-  brightYellow: {
-    ...makeStyle(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_YELLOW,
-  },
-  brightBlue: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLUE,
-  },
-  brightMagenta: {
-    ...makeStyle(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_MAGENTA,
-  },
-  brightCyan: {
-    ...makeStyle(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_CYAN,
-  },
-  brightWhite: {
-    ...makeStyle(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_WHITE,
-  },
-  bgBlack: { ...makeStyle(ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_BLACK },
-  bgRed: { ...makeStyle(ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_RED },
-  bgGreen: { ...makeStyle(ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_GREEN },
-  bgYellow: {
-    ...makeStyle(ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_YELLOW,
-  },
-  bgBlue: { ...makeStyle(ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_BLUE },
-  bgMagenta: {
-    ...makeStyle(ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_MAGENTA,
-  },
-  bgCyan: { ...makeStyle(ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_CYAN },
-  bgWhite: { ...makeStyle(ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET), replace: ANSI_CODES.BG_WHITE },
-  bgBrightBlack: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLACK,
-  },
-  bgBrightRed: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_RED,
-  },
-  bgBrightGreen: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_GREEN,
-  },
-  bgBrightYellow: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_YELLOW,
-  },
-  bgBlueBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLUE,
-  },
-  bgBrightMagenta: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_MAGENTA,
-  },
-  bgBrightCyan: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_CYAN,
-  },
-  bgBrightWhite: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_WHITE,
-  },
-  inverse: {
-    ...makeStyle(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
-    replace: ANSI_CODES.REVERSE_OPEN,
-  },
-  // Bright color aliases (needed for chaining)
-  redBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_RED,
-  },
-  greenBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_GREEN,
-  },
-  yellowBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_YELLOW,
-  },
-  blueBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLUE,
-  },
-  magentaBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_MAGENTA,
-  },
-  cyanBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_CYAN,
-  },
-  whiteBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_WHITE,
-  },
-  blackBright: {
-    ...makeStyle(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET),
-    replace: ANSI_CODES.BRIGHT_BLACK,
-  },
-  // Bright background color aliases (needed for chaining)
-  bgRedBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_RED,
-  },
-  bgGreenBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_GREEN,
-  },
-  bgYellowBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_YELLOW,
-  },
-  bgBlueBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLUE,
-  },
-  bgMagentaBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_MAGENTA,
-  },
-  bgCyanBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_CYAN,
-  },
-  bgWhiteBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_WHITE,
-  },
-  bgBlackBright: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLACK,
-  },
-  // Background gray/grey aliases (needed for chaining)
-  bgGray: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLACK,
-  },
-  bgGrey: {
-    ...makeStyle(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET),
-    replace: ANSI_CODES.BG_BRIGHT_BLACK,
-  },
-};
-
-const STYLES_CACHE = new Map();
-
-
-
-function createStrategyLazy(styles = []) {
-  const openCombined = styles.map(s => s.open).join('');
-  const closeCombined = styles
-    .map(s => s.close)
-    .reverse()
-    .join('');
-
-  const chainFunction = function (input) {
-    if (isLazyString(input)) {
-      // Handle lazy strings with AST building
-      let result = input._root;
-      for (const style of styles) {
-        result = createLazyNode('wrap', {
-          style: makeStyle(style.open, style.close),
-          child: result,
-        });
-      }
-      return createLazyString(result);
-    }
-
-    // Ultra-fast string coercion: avoid template literal overhead
-    const str = typeof input === 'string' ? input : String(input);
-    if (str.length === 0) return '';
-    if (styles.length === 0) return str;
-
-    // Bitwise ANSI check: ~ operator for micro-optimization
-    const hasAnsi = ~str.indexOf('\x1b');
-    if (!hasAnsi) {
-      // Fast path: simple concatenation (like eager)
-      return openCombined + str + closeCombined;
-    }
-
-    // Nested path: use formatter for correctness
-    let result = str;
-    for (const style of styles) {
-      // Use pre-computed replace value (no runtime fallback needed)
-      result = formatter(result, style.open, style.close, style.replace);
-    }
-    return result;
-  };
-
-  const styleProps = {};
-  const styleNames = Object.keys(LAZY_COLORS);
-
-  for (let i = 0; i < styleNames.length; i++) {
-    const name = styleNames[i];
-    const style = LAZY_COLORS[name];
-
-    styleProps[name] = {
-      get() {
-        // Use cache for common combinations
-        const newStyles = [...styles, style];
-        const cacheKey = newStyles.map(s => s.open).join(',');
-
-        if (newStyles.length <= 3 && STYLES_CACHE.has(cacheKey)) {
-          const cached = STYLES_CACHE.get(cacheKey);
-          // Apply property caching technique from eager branch
-          cacheProperty(this, name, cached);
-          return cached;
-        }
-
-        const newChain = createStrategyLazy(newStyles);
-
-        // Cache short chains
-        if (newStyles.length <= 3) {
-          STYLES_CACHE.set(cacheKey, newChain);
-        }
-
-        cacheProperty(this, name, newChain);
-
-        return newChain;
-      },
-      enumerable: true,
-      configurable: true, // Must be configurable to allow defineProperty caching
-    };
-  }
-
-  return Object.defineProperties(chainFunction, styleProps);
-}
-
-const makeLazyFormatter = (open, close) => {
-  // Pre-compute replace value for performance (avoid runtime lookup)
-  const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
-  const replace = styleName ? LAZY_COLORS[styleName].replace : open;
-
-  // Inline optimized formatter for micro-optimization (avoid function call overhead)
-  const optimizedFormatterString = `
-    return function optimizedFormatter(input) {
-      const str = (typeof input === 'string') ? input : String(input);
-      if (str.length === 0) return '';
-      const hasAnsi = ~str.indexOf('\\x1b');
-      if (!hasAnsi) {
-        return '${open}' + str + '${close}';
-      }
-      return formatter(input, '${open}', '${close}', '${replace}');
-    }
-  `;
-  const fastFormatter = new Function('formatter', optimizedFormatterString)(formatter);
-
-  // Ensure consistent hidden class by adding identical properties in same order
-  fastFormatter.open = open;
-  fastFormatter.close = close;
-  fastFormatter.replace = replace;
-  fastFormatter._optimized = true;
-
-  // Use pre-computed style for chaining
-  const style = styleName ? LAZY_COLORS[styleName] : { open, close };
-
-  // Add chainable properties using optimized Strategy Pattern (lazy getters)
-  const styleNames = Object.keys(LAZY_COLORS);
-  for (let i = 0; i < styleNames.length; i++) {
-    const name = styleNames[i];
-    Object.defineProperty(fastFormatter, name, {
-      get() {
-        // Create optimized 2-style chain directly
-        const newStyles = [style, LAZY_COLORS[name]];
-        const cacheKey = newStyles.map(s => s.open).join(',');
-
-        // Check cache first for common 2-style combinations
-        if (STYLES_CACHE.has(cacheKey)) {
-          const cached = STYLES_CACHE.get(cacheKey);
-          // Apply property caching technique from eager branch
-          cacheProperty(this, name, cached);
-          return cached;
-        }
-
-        // Create optimized chain for exactly 2 styles - direct approach like eager branch
-        const style1 = newStyles[0];
-        const style2 = newStyles[1];
-        const openCombined = style1.open + style2.open;
-        const closeCombined = style2.close + style1.close;
-
-        const chainFunction = function (input) {
-          if (isLazyString(input)) {
-            // Handle lazy strings with AST building
-            let result = input._root;
-            result = createLazyNode('wrap', {
-              style: makeStyle(style1.open, style1.close),
-              child: result,
-            });
-            result = createLazyNode('wrap', {
-              style: makeStyle(style2.open, style2.close),
-              child: result,
-            });
-            return createLazyString(result);
-          }
-
-          // Ultra-fast string coercion: avoid template literal overhead
-          const str = typeof input === 'string' ? input : String(input);
-          if (str.length === 0) return '';
-
-          // Bitwise ANSI check: ~ operator for micro-optimization
-          const hasAnsi = ~str.indexOf('\x1b');
-          if (!hasAnsi && style1.close !== style2.close) {
-            // Fast path: no ANSI codes and no style conflicts
-            return openCombined + str + closeCombined;
-          }
-
-          // Nested/conflict path: use formatter for correctness
-          // Apply in reverse order: style2 (innermost), then style1 (outermost)
-          // Use pre-computed replace values (no runtime fallback needed)
-          let result = formatter(str, style2.open, style2.close, style2.replace);
-          result = formatter(result, style1.open, style1.close, style1.replace);
-          return result;
-        };
-
-        // Add further chaining capabilities with property caching
-        const chainStyleProps = {};
-        for (let j = 0; j < styleNames.length; j++) {
-          const nextName = styleNames[j];
-          chainStyleProps[nextName] = {
-            get() {
-              const result = createStrategyLazy([...newStyles, LAZY_COLORS[nextName]]);
-              // Apply property caching technique
-              cacheProperty(this, nextName, result);
-              return result;
-            },
-            enumerable: true,
-            configurable: true, // Must be configurable for property caching
-          };
-        }
-
-        const optimizedChain = Object.defineProperties(chainFunction, chainStyleProps);
-
-        // Cache this 2-style combination
-        STYLES_CACHE.set(cacheKey, optimizedChain);
-
-        // Apply property caching technique to main property
-        cacheProperty(this, name, optimizedChain);
-
-        return optimizedChain;
-      },
-      enumerable: true,
-      configurable: true, // Must be configurable for property caching
-    });
-  }
-
-  return fastFormatter;
-};
-
-class Instance {
-  constructor(options = {}) {
-    const level = options.level ?? detectColorLevel();
-    const enabled = level > 0;
-
-    this.redBright = makeLazyFormatter(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET);
-    this.greenBright = makeLazyFormatter(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET);
-    this.yellowBright = makeLazyFormatter(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET);
-    this.blueBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET);
-    this.magentaBright = makeLazyFormatter(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET);
-    this.cyanBright = makeLazyFormatter(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET);
-    this.whiteBright = makeLazyFormatter(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET);
-    this.blackBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET);
-    this.bgRedBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET);
-    this.bgGreenBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET);
-    this.bgYellowBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET);
-    this.bgBlueBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET);
-    this.bgMagentaBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET);
-    this.bgCyanBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET);
-    this.bgWhiteBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET);
-    this.bgBlackBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET);
-    this.inverse = makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE);
-    // PICOCOLORS-STYLE Advanced color functions for Instance class
-    if (enabled) {
-      this.hex = color => {
-        const hex = color.replace('#', '');
-        const r = parseInt(hex.slice(0, 2), 16);
-        const g = parseInt(hex.slice(2, 4), 16);
-        const b = parseInt(hex.slice(4, 6), 16);
-        const open = `\x1b[38;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgHex = color => {
-        const hex = color.replace('#', '');
-        const r = parseInt(hex.slice(0, 2), 16);
-        const g = parseInt(hex.slice(2, 4), 16);
-        const b = parseInt(hex.slice(4, 6), 16);
-        const open = `\x1b[48;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.rgb = (r, g, b) => {
-        const open = `\x1b[38;2;${r | 0};${g | 0};${b | 0}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgRgb = (r, g, b) => {
-        const open = `\x1b[48;2;${r | 0};${g | 0};${b | 0}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.hsl = (h, s, l) => {
-        h = h % 360;
-        s = s / 100;
-        l = l / 100;
-        const c = (1 - Math.abs(2 * l - 1)) * s;
-        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-        const m = l - c / 2;
-        let r, g, b;
-        if (h < 60) {
-          r = c;
-          g = x;
-          b = 0;
-        } else if (h < 120) {
-          r = x;
-          g = c;
-          b = 0;
-        } else if (h < 180) {
-          r = 0;
-          g = c;
-          b = x;
-        } else if (h < 240) {
-          r = 0;
-          g = x;
-          b = c;
-        } else if (h < 300) {
-          r = x;
-          g = 0;
-          b = c;
-        } else {
-          r = c;
-          g = 0;
-          b = x;
-        }
-        r = Math.round((r + m) * 255);
-        g = Math.round((g + m) * 255);
-        b = Math.round((b + m) * 255);
-        const open = `\x1b[38;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgHsl = (h, s, l) => {
-        h = h % 360;
-        s = s / 100;
-        l = l / 100;
-        const c = (1 - Math.abs(2 * l - 1)) * s;
-        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-        const m = l - c / 2;
-        let r, g, b;
-        if (h < 60) {
-          r = c;
-          g = x;
-          b = 0;
-        } else if (h < 120) {
-          r = x;
-          g = c;
-          b = 0;
-        } else if (h < 180) {
-          r = 0;
-          g = c;
-          b = x;
-        } else if (h < 240) {
-          r = 0;
-          g = x;
-          b = c;
-        } else if (h < 300) {
-          r = x;
-          g = 0;
-          b = c;
-        } else {
-          r = c;
-          g = 0;
-          b = x;
-        }
-        r = Math.round((r + m) * 255);
-        g = Math.round((g + m) * 255);
-        b = Math.round((b + m) * 255);
-        const open = `\x1b[48;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.hsv = (h, s, v) => {
-        h = h % 360;
-        s = s / 100;
-        v = v / 100;
-        const c = v * s;
-        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-        const m = v - c;
-        let r, g, b;
-        if (h < 60) {
-          r = c;
-          g = x;
-          b = 0;
-        } else if (h < 120) {
-          r = x;
-          g = c;
-          b = 0;
-        } else if (h < 180) {
-          r = 0;
-          g = c;
-          b = x;
-        } else if (h < 240) {
-          r = 0;
-          g = x;
-          b = c;
-        } else if (h < 300) {
-          r = x;
-          g = 0;
-          b = c;
-        } else {
-          r = c;
-          g = 0;
-          b = x;
-        }
-        r = Math.round((r + m) * 255);
-        g = Math.round((g + m) * 255);
-        b = Math.round((b + m) * 255);
-        const open = `\x1b[38;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgHsv = (h, s, v) => {
-        h = h % 360;
-        s = s / 100;
-        v = v / 100;
-        const c = v * s;
-        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-        const m = v - c;
-        let r, g, b;
-        if (h < 60) {
-          r = c;
-          g = x;
-          b = 0;
-        } else if (h < 120) {
-          r = x;
-          g = c;
-          b = 0;
-        } else if (h < 180) {
-          r = 0;
-          g = c;
-          b = x;
-        } else if (h < 240) {
-          r = 0;
-          g = x;
-          b = c;
-        } else if (h < 300) {
-          r = x;
-          g = 0;
-          b = c;
-        } else {
-          r = c;
-          g = 0;
-          b = x;
-        }
-        r = Math.round((r + m) * 255);
-        g = Math.round((g + m) * 255);
-        b = Math.round((b + m) * 255);
-        const open = `\x1b[48;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.hwb = (h, w, bl) => {
-        h = h % 360;
-        w = w / 100;
-        bl = bl / 100;
-        let r, g, b;
-        if (w + bl >= 1) {
-          const gray = Math.round((w / (w + bl)) * 255);
-          r = g = b = gray;
-        } else {
-          const c = (1 - bl) * (1 - w);
-          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-          const m = w;
-          if (h < 60) {
-            r = c;
-            g = x;
-            b = 0;
-          } else if (h < 120) {
-            r = x;
-            g = c;
-            b = 0;
-          } else if (h < 180) {
-            r = 0;
-            g = c;
-            b = x;
-          } else if (h < 240) {
-            r = 0;
-            g = x;
-            b = c;
-          } else if (h < 300) {
-            r = x;
-            g = 0;
-            b = c;
-          } else {
-            r = c;
-            g = 0;
-            b = x;
-          }
-          r = Math.round((r + m) * 255);
-          g = Math.round((g + m) * 255);
-          b = Math.round((b + m) * 255);
-        }
-        const open = `\x1b[38;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgHwb = (h, w, bl) => {
-        h = h % 360;
-        w = w / 100;
-        bl = bl / 100;
-        let r, g, b;
-        if (w + bl >= 1) {
-          const gray = Math.round((w / (w + bl)) * 255);
-          r = g = b = gray;
-        } else {
-          const c = (1 - bl) * (1 - w);
-          const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-          const m = w;
-          if (h < 60) {
-            r = c;
-            g = x;
-            b = 0;
-          } else if (h < 120) {
-            r = x;
-            g = c;
-            b = 0;
-          } else if (h < 180) {
-            r = 0;
-            g = c;
-            b = x;
-          } else if (h < 240) {
-            r = 0;
-            g = x;
-            b = c;
-          } else if (h < 300) {
-            r = x;
-            g = 0;
-            b = c;
-          } else {
-            r = c;
-            g = 0;
-            b = x;
-          }
-          r = Math.round((r + m) * 255);
-          g = Math.round((g + m) * 255);
-          b = Math.round((b + m) * 255);
-        }
-        const open = `\x1b[48;2;${r};${g};${b}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.ansi256 = code => {
-        const open = `\x1b[38;5;${code | 0}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgAnsi256 = code => {
-        const open = `\x1b[48;5;${code | 0}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-      this.ansi = code => {
-        const open = `\x1b[${30 + (code | 0)}m`;
-        return str => (str ? open + str + '\x1b[39m' : '');
-      };
-      this.bgAnsi = code => {
-        const open = `\x1b[${40 + (code | 0)}m`;
-        return str => (str ? open + str + '\x1b[49m' : '');
-      };
-    } else {
-      // No-op versions
-      this.hex = () => str => str || '';
-      this.bgHex = () => str => str || '';
-      this.rgb = () => str => str || '';
-      this.bgRgb = () => str => str || '';
-      this.hsl = () => str => str || '';
-      this.bgHsl = () => str => str || '';
-      this.hsv = () => str => str || '';
-      this.bgHsv = () => str => str || '';
-      this.hwb = () => str => str || '';
-      this.bgHwb = () => str => str || '';
-      this.ansi256 = () => str => str || '';
-      this.bgAnsi256 = () => str => str || '';
-      this.ansi = () => str => str || '';
-      this.bgAnsi = () => str => str || '';
-    }
-
-    this.level = level;
-    this.supportsColor = enabled ? getSupportsColor() : false;
-    this.isColorSupported = enabled;
-  }
-}
-
-// Export core shared utilities and constants
 export {
   isColorSupported,
   noop,
-  formatter,
-  createFormatter,
-  createFastFormatter,
+  replaceStyles as formatter,
   replaceClose,
   ANSI_CODES,
   STYLE_META,
   CHAIN_PROTO,
   makeChainFrom,
-  detectColorLevel,
-  detectColorLevelForStream,
-  DEFAULT_COLOR_LEVEL,
-  parseHexColor,
-  metaFromRgb,
-  metaFromAnsi256,
-  hslToRgb,
-  hsvToRgb,
-  hwbToRgb,
   DYNAMIC_CACHE,
-  cacheKey,
+  buildCacheKey as cacheKey,
   BASIC_FG,
   BASIC_BG,
 };

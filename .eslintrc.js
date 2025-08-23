@@ -23,7 +23,5 @@ module.exports = {
 
     // ES6+ rules
     'arrow-spacing': 'error',
-    'prefer-arrow-callback': 'error',
-    'prefer-template': 'error',
   },
 };

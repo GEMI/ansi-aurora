@@ -32,7 +32,7 @@ $ npm install ansi-aurora
 ## Usage
 
 ```js
-import aurora from 'ansi-aurora';
+import aurora, { auroraStdout, auroraStderr } from 'ansi-aurora';
 
 console.log(aurora.blue('Hello world!'));
 ```
@@ -255,8 +255,7 @@ import {createAnsiAuroraLazy} from 'ansi-aurora';
 const aurora = createAnsiAuroraLazy(true); // Force enable colors
 const noColor = createAnsiAuroraLazy(false); // Force disable colors
 
-// Stream-specific instances
-import {auroraStdout, auroraStderr} from 'ansi-aurora';
+// Stream-specific instances (lazy with stream-aware detection)
 console.log(auroraStdout.red('stdout message'));  
 console.error(auroraStderr.red('stderr message'));
 ```

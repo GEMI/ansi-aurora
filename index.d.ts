@@ -157,6 +157,7 @@ export interface LazyAurora extends Aurora {
 // Function exports
 export function createAurora(options?: AuroraOptions): Aurora;
 export function createAnsiAuroraLazy(enabled?: boolean): LazyAurora;
+export function createAnsiAuroraLazy(options?: AuroraOptions): LazyAurora;
 
 // Utility functions
 export function stripColor(string: string): string;

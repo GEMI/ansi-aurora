@@ -1,5 +1,5 @@
 // test-suite.js - Explicit test cases for maximum readability
-import aurora from '../index.js';
+import aurora, { auroraStdout, auroraStderr, createAnsiAuroraLazy } from '../index.js';
 
 // const eager = createAnsiAurora(true);
 // const aurora = createAnsiAuroraLazy(true);
@@ -124,16 +124,16 @@ class CompatibilityTests {
     }
 
     // Stream-aware instances
-    if (aurora.aurora && aurora.auroraStderr) {
-      runner.assertEqual(typeof aurora.aurora, 'function', 'aurora (stdout) is callable');
+    if (aurora.auroraStdout && aurora.auroraStderr) {
+      runner.assertEqual(typeof aurora.auroraStdout, 'function', 'auroraStdout (stdout) is callable');
       runner.assertEqual(typeof aurora.auroraStderr, 'function', 'auroraStderr is callable');
       // They can differ in level if stdout is piped and stderr is TTY; we only check that level is a number
-      runner.assertEqual(typeof aurora.aurora.level === 'number', true, 'aurora has level');
+      runner.assertEqual(typeof aurora.auroraStdout.level === 'number', true, 'auroraStdout has level');
       runner.assertEqual(typeof aurora.auroraStderr.level === 'number', true, 'auroraStderr has level');
       // Basic usage
-      const out = aurora.aurora.red('x');
+      const out = aurora.auroraStdout.red('x');
       const err = aurora.auroraStderr.red('y');
-      runner.assertEqual(typeof out, 'string', 'aurora.red returns string');
+      runner.assertEqual(typeof out, 'string', 'auroraStdout.red returns string');
       runner.assertEqual(typeof err, 'string', 'auroraStderr.red returns string');
     }
   }
@@ -903,6 +903,52 @@ class ReplaceCloseFunctionTests {
   }
 }
 
+class StreamInstanceTests {
+  static run(runner) {
+    console.log('\n🧵 Testing Stream-specific Instances:');
+
+    // Basic API shape: ensure exposed style methods are callable
+    runner.assertEqual(typeof auroraStdout.red, 'function', 'auroraStdout.red is a function');
+    runner.assertEqual(typeof auroraStderr.red, 'function', 'auroraStderr.red is a function');
+
+    // Levels are numbers
+    runner.assertEqual(typeof auroraStdout.level === 'number', true, 'auroraStdout.level is number');
+    runner.assertEqual(typeof auroraStderr.level === 'number', true, 'auroraStderr.level is number');
+
+    // isColorSupported and supportsColor coherence
+    runner.assertEqual(
+      auroraStdout.isColorSupported === (auroraStdout.level > 0),
+      true,
+      'auroraStdout.isColorSupported matches level'
+    );
+    runner.assertEqual(
+      (auroraStdout.supportsColor ? auroraStdout.supportsColor.level : 0) === auroraStdout.level,
+      true,
+      'auroraStdout.supportsColor.level matches level'
+    );
+
+    // Produces strings
+    runner.assertEqual(typeof auroraStdout.red('x'), 'string', 'auroraStdout.red returns string');
+    runner.assertEqual(typeof auroraStderr.red('y'), 'string', 'auroraStderr.red returns string');
+
+    // Stream detection parity: fake streams with getColorDepth
+    const stream0 = { getColorDepth: () => 0 };
+    const stream1 = { getColorDepth: () => 1 };
+    const stream2 = { getColorDepth: () => 8 };
+    const stream3 = { getColorDepth: () => 24 };
+
+    const a0 = createAnsiAuroraLazy({ stream: stream0 });
+    const a1 = createAnsiAuroraLazy({ stream: stream1 });
+    const a2 = createAnsiAuroraLazy({ stream: stream2 });
+    const a3 = createAnsiAuroraLazy({ stream: stream3 });
+
+    runner.assertEqual(a0.level, 0, 'stream depth 0 => level 0');
+    runner.assertEqual(a1.level, 1, 'stream depth 1 => level 1');
+    runner.assertEqual(a2.level, 2, 'stream depth 8 => level 2');
+    runner.assertEqual(a3.level, 3, 'stream depth 24 => level 3');
+  }
+}
+
 // ============================================================================
 // MAIN TEST EXECUTION
 // ============================================================================
@@ -926,6 +972,7 @@ function runAllTests() {
   ReplaceCloseFunctionTests.run(runner);
   AnsiAuroraLazyAPITests.run(runner);
   ColorLevelTests.run(runner);
+  StreamInstanceTests.run(runner);
 
   return runner.printSummary();
 }
