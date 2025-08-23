@@ -127,6 +127,4 @@ console.log(lines.join('\n'));
 // === End of Demo ===
 console.log('\n=== End of Demo ===');
 console.log('If colors/styles displayed correctly, ansi-aurora is working in your environment!');
-console.log(
-  'For issues, check your terminal\'s ANSI support or environment variables (NO_COLOR, FORCE_COLOR).'
-);
+

@@ -181,12 +181,15 @@ export function bgHwb(hue: number, whiteness: number, blackness: number): Chaina
 export function bgAnsi(code: number): ChainableColorFunction;
 export function bgAnsi256(index: number): ChainableColorFunction;
 
-// Stream-specific instances
-export const aurora: Aurora;
-export const auroraStderr: Aurora;
+// Stream-specific instances (lazy implementation)
+export const auroraStdout: LazyAurora;
+export const auroraStderr: LazyAurora;
+
+// Chalk-compatible alias for stdout
+export const aurora: LazyAurora;
 
 // Default export is the main Aurora instance
-declare const defaultAurora: Aurora;
+declare const defaultAurora: LazyAurora;
 export default defaultAurora;
 
 // Module augmentation for Node.js types

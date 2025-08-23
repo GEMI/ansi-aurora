@@ -131,9 +131,15 @@ Can be overridden by the user with the flags `--color` and `--no-color`. For sit
 
 Explicit 256/Truecolor mode can be enabled using the `--color=256` and `--color=16m` flags, respectively.
 
-### aurora.stderr and aurora.stderrSupportsColor
+### aurora.auroraStderr and stream-specific instances
 
-`aurora.stderr` contains a separate instance configured with color support detected for `stderr` stream instead of `stdout`. Override rules from `aurora.supportsColor` apply to this too. `aurora.stderrSupportsColor` is exposed for convenience.
+Aurora provides stream-specific instances for better compatibility:
+
+- `auroraStdout` - Configured for stdout stream
+- `auroraStderr` - Configured for stderr stream  
+- `aurora` - Alias for `auroraStdout` (most common use case)
+
+Each instance detects color support for its specific stream, ensuring colors are only used when the target stream supports them.
 
 ## Styles
 
@@ -244,10 +250,15 @@ By importing `aurora` directly you get an instance configured with color support
 For advanced use cases, you can create custom instances:
 
 ```js
-import {createAurora} from 'ansi-aurora';
+import {createAnsiAuroraLazy} from 'ansi-aurora';
 
-const aurora = createAurora({level: 3}); // Force truecolor support
-const noColor = createAurora({level: 0}); // Force disable colors
+const aurora = createAnsiAuroraLazy(true); // Force enable colors
+const noColor = createAnsiAuroraLazy(false); // Force disable colors
+
+// Stream-specific instances
+import {auroraStdout, auroraStderr} from 'ansi-aurora';
+console.log(auroraStdout.red('stdout message'));  
+console.error(auroraStderr.red('stderr message'));
 ```
 
 ## Browser support
