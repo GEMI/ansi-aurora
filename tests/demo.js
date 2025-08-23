@@ -88,7 +88,7 @@ console.log(
   aurora.yellow(
     `This is a complex string with ${aurora.red('red')} text, ` +
       `${aurora.cyan('cyan')} highlights, and ` +
-      // TODO: white text on green background is not working properly
+      `${aurora.bgGreen.white('white text on green')} background. ` +
       `${aurora.bgGreen(aurora.white('white text on green'))} background. ` +
       `It includes numbers: ${aurora.blue(1234567890)}, ` +
       `symbols: ${aurora.green('!@#$%^&*()')}, ` +
