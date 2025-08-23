@@ -24,10 +24,11 @@ export {
   createAnsiAuroraLazy,
 } from './src/core.js';
 
-// Stream-aware singletons akin to chalk/chalkStderr (lazy implementation)
+// Stream-aware singletons
 export const auroraStdout = createAnsiAuroraLazy({
   stream: p.stdout || process.stdout,
 });
+
 export const auroraStderr = createAnsiAuroraLazy({
   stream: p.stderr || process.stderr,
 });

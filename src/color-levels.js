@@ -1,3 +1,114 @@
+export const ANSI_CODES = {
+  // Reset
+  RESET: '\x1b[0m',
+
+  // Styles
+  BOLD_OPEN: '\x1b[1m',
+  BOLD_CLOSE: '\x1b[22m',
+  BOLD_REPLACE: '\x1b[22m\x1b[1m',
+
+  DIM_OPEN: '\x1b[2m',
+  DIM_CLOSE: '\x1b[22m',
+  DIM_REPLACE: '\x1b[22m\x1b[2m',
+
+  ITALIC_OPEN: '\x1b[3m',
+  ITALIC_CLOSE: '\x1b[23m',
+
+  UNDERLINE_OPEN: '\x1b[4m',
+  UNDERLINE_CLOSE: '\x1b[24m',
+
+  BLINK_OPEN: '\x1b[5m',
+  BLINK_CLOSE: '\x1b[25m',
+
+  REVERSE_OPEN: '\x1b[7m',
+  REVERSE_CLOSE: '\x1b[27m',
+
+  HIDDEN_OPEN: '\x1b[8m',
+  HIDDEN_CLOSE: '\x1b[28m',
+
+  STRIKETHROUGH_OPEN: '\x1b[9m',
+  STRIKETHROUGH_CLOSE: '\x1b[29m',
+
+  // Foreground colors
+  BLACK: '\x1b[30m',
+  RED: '\x1b[31m',
+  GREEN: '\x1b[32m',
+  YELLOW: '\x1b[33m',
+  BLUE: '\x1b[34m',
+  MAGENTA: '\x1b[35m',
+  CYAN: '\x1b[36m',
+  WHITE: '\x1b[37m',
+  FG_RESET: '\x1b[39m',
+
+  // Bright foreground colors
+  BRIGHT_BLACK: '\x1b[90m',
+  BRIGHT_RED: '\x1b[91m',
+  BRIGHT_GREEN: '\x1b[92m',
+  BRIGHT_YELLOW: '\x1b[93m',
+  BRIGHT_BLUE: '\x1b[94m',
+  BRIGHT_MAGENTA: '\x1b[95m',
+  BRIGHT_CYAN: '\x1b[96m',
+  BRIGHT_WHITE: '\x1b[97m',
+
+  // Background colors
+  BG_BLACK: '\x1b[40m',
+  BG_RED: '\x1b[41m',
+  BG_GREEN: '\x1b[42m',
+  BG_YELLOW: '\x1b[43m',
+  BG_BLUE: '\x1b[44m',
+  BG_MAGENTA: '\x1b[45m',
+  BG_CYAN: '\x1b[46m',
+  BG_WHITE: '\x1b[47m',
+  BG_RESET: '\x1b[49m',
+
+  // Bright background colors
+  BG_BRIGHT_BLACK: '\x1b[100m',
+  BG_BRIGHT_RED: '\x1b[101m',
+  BG_BRIGHT_GREEN: '\x1b[102m',
+  BG_BRIGHT_YELLOW: '\x1b[103m',
+  BG_BRIGHT_BLUE: '\x1b[104m',
+  BG_BRIGHT_MAGENTA: '\x1b[105m',
+  BG_BRIGHT_CYAN: '\x1b[106m',
+  BG_BRIGHT_WHITE: '\x1b[107m',
+};
+
+export const BASIC_FG = [
+  [ANSI_CODES.BLACK, ANSI_CODES.FG_RESET, [0, 0, 0]],
+  [ANSI_CODES.RED, ANSI_CODES.FG_RESET, [205, 0, 0]],
+  [ANSI_CODES.GREEN, ANSI_CODES.FG_RESET, [0, 205, 0]],
+  [ANSI_CODES.YELLOW, ANSI_CODES.FG_RESET, [205, 205, 0]],
+  [ANSI_CODES.BLUE, ANSI_CODES.FG_RESET, [0, 0, 238]],
+  [ANSI_CODES.MAGENTA, ANSI_CODES.FG_RESET, [205, 0, 205]],
+  [ANSI_CODES.CYAN, ANSI_CODES.FG_RESET, [0, 205, 205]],
+  [ANSI_CODES.WHITE, ANSI_CODES.FG_RESET, [229, 229, 229]],
+  [ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET, [127, 127, 127]],
+  [ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET, [255, 0, 0]],
+  [ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET, [0, 255, 0]],
+  [ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET, [255, 255, 0]],
+  [ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET, [92, 92, 255]],
+  [ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET, [255, 0, 255]],
+  [ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET, [0, 255, 255]],
+  [ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET, [255, 255, 255]],
+];
+
+export const BASIC_BG = [
+  [ANSI_CODES.BG_BLACK, ANSI_CODES.BG_RESET, [0, 0, 0]],
+  [ANSI_CODES.BG_RED, ANSI_CODES.BG_RESET, [205, 0, 0]],
+  [ANSI_CODES.BG_GREEN, ANSI_CODES.BG_RESET, [0, 205, 0]],
+  [ANSI_CODES.BG_YELLOW, ANSI_CODES.BG_RESET, [205, 205, 0]],
+  [ANSI_CODES.BG_BLUE, ANSI_CODES.BG_RESET, [0, 0, 238]],
+  [ANSI_CODES.BG_MAGENTA, ANSI_CODES.BG_RESET, [205, 0, 205]],
+  [ANSI_CODES.BG_CYAN, ANSI_CODES.BG_RESET, [0, 205, 205]],
+  [ANSI_CODES.BG_WHITE, ANSI_CODES.BG_RESET, [229, 229, 229]],
+  [ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET, [127, 127, 127]],
+  [ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET, [255, 0, 0]],
+  [ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET, [0, 255, 0]],
+  [ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET, [255, 255, 0]],
+  [ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET, [92, 92, 255]],
+  [ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET, [255, 0, 255]],
+  [ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET, [0, 255, 255]],
+  [ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET, [255, 255, 255]],
+];
 function clamp01(x) {
   return x < 0 ? 0 : x > 1 ? 1 : x;
 }
@@ -111,10 +222,6 @@ function rgbToAnsi256(r, g, b) {
   return 16 + 36 * ri + 6 * gi + bi;
 }
 
-// meta helpers referencing ANSI codes and palettes remain in core.js
-
-// color level detection remains in core.js to avoid env/process deps here
-
 function parseHexColor(hex) {
   if (typeof hex !== 'string') return null;
   let s = hex.trim();
@@ -134,4 +241,58 @@ function parseHexColor(hex) {
   return null;
 }
 
-export { clamp01, hslToRgb, hsvToRgb, hwbToRgb, distanceRGB, rgbToAnsi256, parseHexColor, nearestBasicMeta };
+export {
+  hslToRgb,
+  hsvToRgb,
+  hwbToRgb,
+  distanceRGB,
+  rgbToAnsi256,
+  parseHexColor,
+  nearestBasicMeta,
+};
+
+export function metaFromRgb(isBg, r, g, b, level, backgrounds, foregrounds, ANSI_CODES) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level === 1) {
+    return nearestBasicMeta(isBg, r, g, b, backgrounds, foregrounds);
+  }
+  if (level === 2) {
+    const idx = rgbToAnsi256(r, g, b);
+    const open = isBg ? `\x1b[48;5;${idx}m` : `\x1b[38;5;${idx}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  const open = isBg ? `\x1b[48;2;${r};${g};${b}m` : `\x1b[38;2;${r};${g};${b}m`;
+  const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+  return { open, close, replace: open };
+}
+
+export function metaFromAnsi256(isBg, n, level, backgrounds, foregrounds, ANSI_CODES) {
+  if (level <= 0) return { open: '', close: '', replace: '' };
+  if (level >= 2) {
+    const open = isBg ? `\x1b[48;5;${n}m` : `\x1b[38;5;${n}m`;
+    const close = isBg ? ANSI_CODES.BG_RESET : ANSI_CODES.FG_RESET;
+    return { open, close, replace: open };
+  }
+  let r = 0,
+    g = 0,
+    b = 0;
+  if (n >= 232) {
+    const c = 8 + (n - 232) * 10;
+    r = g = b = c;
+  } else if (n >= 16) {
+    const i = n - 16;
+    const ri = Math.floor(i / 36) % 6;
+    const gi = Math.floor(i / 6) % 6;
+    const bi = i % 6;
+    const to255 = v => (v === 0 ? 0 : Math.round((v * 255) / 5));
+    r = to255(ri);
+    g = to255(gi);
+    b = to255(bi);
+  } else {
+    const palette = isBg ? backgrounds : foregrounds;
+    const [open, close] = palette[n % palette.length];
+    return { open, close, replace: open };
+  }
+  return nearestBasicMeta(isBg, r, g, b, backgrounds, foregrounds);
+}

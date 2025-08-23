@@ -103,6 +103,7 @@ console.log('  Tests empty strings, non-strings, and special cases.');
 console.log(`  Empty string: "${aurora.red('')}" (should be empty)`);
 console.log(`  Non-string input: ${aurora.blue(42)} (converts to string)`);
 console.log(`  Null input: ${aurora.green(null)} (converts to empty string)`);
+console.log(`  Underline bold red string: ${aurora.bold(aurora.underline(aurora.red('ERROR')))}`);
 console.log(`  Undefined input: ${aurora.yellow(undefined)} (converts to empty string)`);
 console.log(`  ${aurora.gray('12:00:03')} ${aurora.bold.bgMagenta.white('PUT')} /api/user ${aurora.bgGreen.black('201')} ${aurora.strikethrough.red('7ms')}`);
 console.log(`  ${aurora.gray('12:00:08')} ${aurora.bold.inverse.bgBlue.white('TRACE')} /api/debug ${aurora.magentaBright('418')} ${aurora.italic.cyan('42ms')}`);
