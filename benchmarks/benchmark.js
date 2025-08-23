@@ -247,287 +247,339 @@ const memoryPressureTest = a => {
   return results.slice(0, 10).join(' | '); // Only return first 10 to avoid console spam
 };
 
-// Benchmark suites
-new bench.Suite('Simple Test')
-  .add('ansi-aurora (eager)', () => simpleStringReplaceTest(eager))
-  .add('ansi-aurora (lazy)', () => simpleStringReplaceTest(lazy))
-  .add('picocolors  ', () => simpleStringReplaceTest(picocolors))
-  .add('nanocolors  ', () => simpleStringReplaceTest(nanocolors))
-  .add('yoctocolors ', () => simpleStringReplaceTest(yoctocolors))
-  .add('colorette   ', () => simpleStringReplaceTest(colorette))
-  .add('chalk       ', () => simpleStringReplaceTest(chalk))
-  .add('kleur       ', () => simpleStringReplaceTest(kleur))
-  .add('ansi-colors ', () => simpleStringReplaceTest(ansicolors))
-  .add('colors      ', () => simpleStringReplaceTest(colors))
-  .add('cli-color   ', () => simpleStringReplaceTest(clicolor))
-  .on('start', () => console.log('\nStarting: Simple Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+// Benchmark suites as callable runners
+function runSimpleTest() {
+  new bench.Suite('Simple Test')
+    .add('ansi-aurora (eager)', () => simpleStringReplaceTest(eager))
+    .add('ansi-aurora (lazy)', () => simpleStringReplaceTest(lazy))
+    .add('picocolors  ', () => simpleStringReplaceTest(picocolors))
+    .add('nanocolors  ', () => simpleStringReplaceTest(nanocolors))
+    .add('yoctocolors ', () => simpleStringReplaceTest(yoctocolors))
+    .add('colorette   ', () => simpleStringReplaceTest(colorette))
+    .add('chalk       ', () => simpleStringReplaceTest(chalk))
+    .add('kleur       ', () => simpleStringReplaceTest(kleur))
+    .add('ansi-colors ', () => simpleStringReplaceTest(ansicolors))
+    .add('colors      ', () => simpleStringReplaceTest(colors))
+    .add('cli-color   ', () => simpleStringReplaceTest(clicolor))
+    .on('start', () => console.log('\nStarting: Simple Test'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('Simple Chained Test')
-  .add('ansi-aurora (eager)', () => simpleStringReplaceChainedTest(eager))
-  .add('ansi-aurora (lazy)', () => simpleStringReplaceChainedTest(lazy))
-  .add('picocolors  ', () => simpleStringReplaceChainedTest(picocolors))
-  .add('nanocolors  ', () => simpleStringReplaceChainedTest(nanocolors))
-  .add('yoctocolors ', () => simpleStringReplaceChainedTest(yoctocolors))
-  .add('colorette   ', () => simpleStringReplaceChainedTest(colorette))
-  .add('chalk       ', () => simpleStringReplaceChainedTest(chalk))
-  .add('kleur       ', () => simpleStringReplaceChainedTest(kleur))
-  .add('ansi-colors ', () => simpleStringReplaceChainedTest(ansicolors))
-  .add('colors      ', () => simpleStringReplaceChainedTest(colors))
-  .add('cli-color   ', () => simpleStringReplaceChainedTest(clicolor))
-  .on('start', () => console.log('\nStarting: Simple Chained Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runSimpleChainedTest() {
+  new bench.Suite('Simple Chained Test')
+    .add('ansi-aurora (eager)', () => simpleStringReplaceChainedTest(eager))
+    .add('ansi-aurora (lazy)', () => simpleStringReplaceChainedTest(lazy))
+    .add('picocolors  ', () => simpleStringReplaceChainedTest(picocolors))
+    .add('nanocolors  ', () => simpleStringReplaceChainedTest(nanocolors))
+    .add('yoctocolors ', () => simpleStringReplaceChainedTest(yoctocolors))
+    .add('colorette   ', () => simpleStringReplaceChainedTest(colorette))
+    .add('chalk       ', () => simpleStringReplaceChainedTest(chalk))
+    .add('kleur       ', () => simpleStringReplaceChainedTest(kleur))
+    .add('ansi-colors ', () => simpleStringReplaceChainedTest(ansicolors))
+    .add('colors      ', () => simpleStringReplaceChainedTest(colors))
+    .add('cli-color   ', () => simpleStringReplaceChainedTest(clicolor))
+    .on('start', () => console.log('\nStarting: Simple Chained Test'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('Test for Nested String Replace')
-  .add('ansi-aurora (eager)', () => nestedStringReplaceTest(eager))
-  .add('ansi-aurora (lazy)', () => nestedStringReplaceTest(lazy))
-  .add('picocolors  ', () => nestedStringReplaceTest(picocolors))
-  .add('nanocolors  ', () => nestedStringReplaceTest(nanocolors))
-  .add('yoctocolors ', () => nestedStringReplaceTest(yoctocolors))
-  .add('colorette   ', () => nestedStringReplaceTest(colorette))
-  .add('chalk       ', () => nestedStringReplaceTest(chalk))
-  .add('kleur       ', () => nestedStringReplaceTest(kleur))
-  .add('ansi-colors ', () => nestedStringReplaceTest(ansicolors))
-  .add('colors      ', () => nestedStringReplaceTest(colors))
-  .add('cli-color   ', () => nestedStringReplaceTest(clicolor))
-  .on('start', () => console.log('\nStarting: Nested String Replace Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runNestedStringReplace() {
+  new bench.Suite('Test for Nested String Replace')
+    .add('ansi-aurora (eager)', () => nestedStringReplaceTest(eager))
+    .add('ansi-aurora (lazy)', () => nestedStringReplaceTest(lazy))
+    .add('picocolors  ', () => nestedStringReplaceTest(picocolors))
+    .add('nanocolors  ', () => nestedStringReplaceTest(nanocolors))
+    .add('yoctocolors ', () => nestedStringReplaceTest(yoctocolors))
+    .add('colorette   ', () => nestedStringReplaceTest(colorette))
+    .add('chalk       ', () => nestedStringReplaceTest(chalk))
+    .add('kleur       ', () => nestedStringReplaceTest(kleur))
+    .add('ansi-colors ', () => nestedStringReplaceTest(ansicolors))
+    .add('colors      ', () => nestedStringReplaceTest(colors))
+    .add('cli-color   ', () => nestedStringReplaceTest(clicolor))
+    .on('start', () => console.log('\nStarting: Nested String Replace Test'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('Test for dealing with many closers')
-  .add('ansi-aurora (eager)', () => manyStrings(eager))
-  .add('ansi-aurora (lazy)', () => manyStrings(lazy))
-  .add('picocolors  ', () => manyStrings(picocolors))
-  .add('nanocolors  ', () => manyStrings(nanocolors))
-  .add('yoctocolors ', () => manyStrings(yoctocolors))
-  .add('colorette   ', () => manyStrings(colorette))
-  .add('chalk       ', () => manyStrings(chalk))
-  .add('kleur       ', () => manyStrings(kleur))
-  .add('ansi-colors ', () => manyStrings(ansicolors))
-  .add('colors      ', () => manyStrings(colors))
-  .add('cli-color   ', () => manyStrings(clicolor))
-  .on('start', () => console.log('\nStarting: Many Strings Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runManyStrings() {
+  new bench.Suite('Test for dealing with many closers')
+    .add('ansi-aurora (eager)', () => manyStrings(eager))
+    .add('ansi-aurora (lazy)', () => manyStrings(lazy))
+    .add('picocolors  ', () => manyStrings(picocolors))
+    .add('nanocolors  ', () => manyStrings(nanocolors))
+    .add('yoctocolors ', () => manyStrings(yoctocolors))
+    .add('colorette   ', () => manyStrings(colorette))
+    .add('chalk       ', () => manyStrings(chalk))
+    .add('kleur       ', () => manyStrings(kleur))
+    .add('ansi-colors ', () => manyStrings(ansicolors))
+    .add('colors      ', () => manyStrings(colors))
+    .add('cli-color   ', () => manyStrings(clicolor))
+    .on('start', () => console.log('\nStarting: Many Strings Test'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('Test for Deeply Nested structures')
-  .add('ansi-aurora (eager)', () => deeplyNested(eager))
-  .add('ansi-aurora (lazy)', () => deeplyNested(lazy))
-  .add('picocolors  ', () => deeplyNested(picocolors))
-  .add('colorette   ', () => deeplyNested(colorette))
-  .add('yoctocolors ', () => deeplyNested(yoctocolors))
-  .add('chalk       ', () => deeplyNested(chalk))
-  .add('kleur       ', () => deeplyNested(kleur))
-  .add('ansi-colors ', () => deeplyNested(ansicolors))
-  .add('colors      ', () => deeplyNested(colors))
-  .add('cli-color   ', () => deeplyNested(clicolor))
-  .add('nanocolors  ', () => deeplyNested(nanocolors))
-  .on('start', () => console.log('\nStarting: Deeply Nested structures Test'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runDeeplyNested() {
+  new bench.Suite('Test for Deeply Nested structures')
+    .add('ansi-aurora (eager)', () => deeplyNested(eager))
+    .add('ansi-aurora (lazy)', () => deeplyNested(lazy))
+    .add('picocolors  ', () => deeplyNested(picocolors))
+    .add('colorette   ', () => deeplyNested(colorette))
+    .add('yoctocolors ', () => deeplyNested(yoctocolors))
+    .add('chalk       ', () => deeplyNested(chalk))
+    .add('kleur       ', () => deeplyNested(kleur))
+    .add('ansi-colors ', () => deeplyNested(ansicolors))
+    .add('colors      ', () => deeplyNested(colors))
+    .add('cli-color   ', () => deeplyNested(clicolor))
+    .add('nanocolors  ', () => deeplyNested(nanocolors))
+    .on('start', () => console.log('\nStarting: Deeply Nested structures Test'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
 // ==================== ULTRA COMPLEX STRESS BENCHMARKS ====================
 
-new bench.Suite('STRESS: Extreme Chaining (6+ levels)')
-  .add('ansi-aurora (eager)', () => extremeChaining(eager))
-  .add('ansi-aurora (lazy)', () => extremeChaining(lazy))
-  .add('picocolors  ', () => extremeChaining(picocolors))
-  .add('colorette   ', () => extremeChaining(colorette))
-  .add('yoctocolors ', () => extremeChaining(yoctocolors))
-  .add('chalk       ', () => extremeChaining(chalk))
-  .add('kleur       ', () => extremeChaining(kleur))
-  .add('ansi-colors ', () => extremeChaining(ansicolors))
-  .add('colors      ', () => extremeChaining(colors))
-  .add('cli-color   ', () => extremeChaining(clicolor))
-  .add('nanocolors  ', () => extremeChaining(nanocolors))
-  .on('start', () => console.log('\n🔥 Starting: STRESS - Extreme Chaining (6+ levels)'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressExtremeChaining() {
+  new bench.Suite('STRESS: Extreme Chaining (6+ levels)')
+    .add('ansi-aurora (eager)', () => extremeChaining(eager))
+    .add('ansi-aurora (lazy)', () => extremeChaining(lazy))
+    .add('picocolors  ', () => extremeChaining(picocolors))
+    .add('colorette   ', () => extremeChaining(colorette))
+    .add('yoctocolors ', () => extremeChaining(yoctocolors))
+    .add('chalk       ', () => extremeChaining(chalk))
+    .add('kleur       ', () => extremeChaining(kleur))
+    .add('ansi-colors ', () => extremeChaining(ansicolors))
+    .add('colors      ', () => extremeChaining(colors))
+    .add('cli-color   ', () => extremeChaining(clicolor))
+    .add('nanocolors  ', () => extremeChaining(nanocolors))
+    .on('start', () => console.log('\n🔥 Starting: STRESS - Extreme Chaining (6+ levels)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Real-world JSON Syntax Highlighting')
-  .add('ansi-aurora (eager)', () => realWorldJsonHighlighting(eager))
-  .add('ansi-aurora (lazy)', () => realWorldJsonHighlighting(lazy))
-  .add('picocolors  ', () => realWorldJsonHighlighting(picocolors))
-  .add('colorette   ', () => realWorldJsonHighlighting(colorette))
-  .add('yoctocolors ', () => realWorldJsonHighlighting(yoctocolors))
-  .add('chalk       ', () => realWorldJsonHighlighting(chalk))
-  .add('kleur       ', () => realWorldJsonHighlighting(kleur))
-  .add('ansi-colors ', () => realWorldJsonHighlighting(ansicolors))
-  .add('colors      ', () => realWorldJsonHighlighting(colors))
-  .add('cli-color   ', () => realWorldJsonHighlighting(clicolor))
-  .add('nanocolors  ', () => realWorldJsonHighlighting(nanocolors))
-  .on('start', () => console.log('\n📄 Starting: STRESS - Real-world JSON Syntax Highlighting'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressRealWorldJson() {
+  new bench.Suite('STRESS: Real-world JSON Syntax Highlighting')
+    .add('ansi-aurora (eager)', () => realWorldJsonHighlighting(eager))
+    .add('ansi-aurora (lazy)', () => realWorldJsonHighlighting(lazy))
+    .add('picocolors  ', () => realWorldJsonHighlighting(picocolors))
+    .add('colorette   ', () => realWorldJsonHighlighting(colorette))
+    .add('yoctocolors ', () => realWorldJsonHighlighting(yoctocolors))
+    .add('chalk       ', () => realWorldJsonHighlighting(chalk))
+    .add('kleur       ', () => realWorldJsonHighlighting(kleur))
+    .add('ansi-colors ', () => realWorldJsonHighlighting(ansicolors))
+    .add('colors      ', () => realWorldJsonHighlighting(colors))
+    .add('cli-color   ', () => realWorldJsonHighlighting(clicolor))
+    .add('nanocolors  ', () => realWorldJsonHighlighting(nanocolors))
+    .on('start', () => console.log('\n📄 Starting: STRESS - Real-world JSON Syntax Highlighting'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Code Diff Simulation')
-  .add('ansi-aurora (eager)', () => codeDiffSimulation(eager))
-  .add('ansi-aurora (lazy)', () => codeDiffSimulation(lazy))
-  .add('picocolors  ', () => codeDiffSimulation(picocolors))
-  .add('colorette   ', () => codeDiffSimulation(colorette))
-  .add('yoctocolors ', () => codeDiffSimulation(yoctocolors))
-  .add('chalk       ', () => codeDiffSimulation(chalk))
-  .add('kleur       ', () => codeDiffSimulation(kleur))
-  .add('ansi-colors ', () => codeDiffSimulation(ansicolors))
-  .add('colors      ', () => codeDiffSimulation(colors))
-  .add('cli-color   ', () => codeDiffSimulation(clicolor))
-  .add('nanocolors  ', () => codeDiffSimulation(nanocolors))
-  .on('start', () => console.log('\n🔧 Starting: STRESS - Code Diff Simulation'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressCodeDiff() {
+  new bench.Suite('STRESS: Code Diff Simulation')
+    .add('ansi-aurora (eager)', () => codeDiffSimulation(eager))
+    .add('ansi-aurora (lazy)', () => codeDiffSimulation(lazy))
+    .add('picocolors  ', () => codeDiffSimulation(picocolors))
+    .add('colorette   ', () => codeDiffSimulation(colorette))
+    .add('yoctocolors ', () => codeDiffSimulation(yoctocolors))
+    .add('chalk       ', () => codeDiffSimulation(chalk))
+    .add('kleur       ', () => codeDiffSimulation(kleur))
+    .add('ansi-colors ', () => codeDiffSimulation(ansicolors))
+    .add('colors      ', () => codeDiffSimulation(colors))
+    .add('cli-color   ', () => codeDiffSimulation(clicolor))
+    .add('nanocolors  ', () => codeDiffSimulation(nanocolors))
+    .on('start', () => console.log('\n🔧 Starting: STRESS - Code Diff Simulation'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Complex Progress Bar')
-  .add('ansi-aurora (eager)', () => progressBarComplex(eager))
-  .add('ansi-aurora (lazy)', () => progressBarComplex(lazy))
-  .add('picocolors  ', () => progressBarComplex(picocolors))
-  .add('colorette   ', () => progressBarComplex(colorette))
-  .add('yoctocolors ', () => progressBarComplex(yoctocolors))
-  .add('chalk       ', () => progressBarComplex(chalk))
-  .add('kleur       ', () => progressBarComplex(kleur))
-  .add('ansi-colors ', () => progressBarComplex(ansicolors))
-  .add('colors      ', () => progressBarComplex(colors))
-  .add('cli-color   ', () => progressBarComplex(clicolor))
-  .add('nanocolors  ', () => progressBarComplex(nanocolors))
-  .on('start', () => console.log('\n📊 Starting: STRESS - Complex Progress Bar'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressProgressBar() {
+  new bench.Suite('STRESS: Complex Progress Bar')
+    .add('ansi-aurora (eager)', () => progressBarComplex(eager))
+    .add('ansi-aurora (lazy)', () => progressBarComplex(lazy))
+    .add('picocolors  ', () => progressBarComplex(picocolors))
+    .add('colorette   ', () => progressBarComplex(colorette))
+    .add('yoctocolors ', () => progressBarComplex(yoctocolors))
+    .add('chalk       ', () => progressBarComplex(chalk))
+    .add('kleur       ', () => progressBarComplex(kleur))
+    .add('ansi-colors ', () => progressBarComplex(ansicolors))
+    .add('colors      ', () => progressBarComplex(colors))
+    .add('cli-color   ', () => progressBarComplex(clicolor))
+    .add('nanocolors  ', () => progressBarComplex(nanocolors))
+    .on('start', () => console.log('\n📊 Starting: STRESS - Complex Progress Bar'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Unicode & Emojis')
-  .add('ansi-aurora (eager)', () => unicodeAndEmojisStress(eager))
-  .add('ansi-aurora (lazy)', () => unicodeAndEmojisStress(lazy))
-  .add('picocolors  ', () => unicodeAndEmojisStress(picocolors))
-  .add('colorette   ', () => unicodeAndEmojisStress(colorette))
-  .add('yoctocolors ', () => unicodeAndEmojisStress(yoctocolors))
-  .add('chalk       ', () => unicodeAndEmojisStress(chalk))
-  .add('kleur       ', () => unicodeAndEmojisStress(kleur))
-  .add('ansi-colors ', () => unicodeAndEmojisStress(ansicolors))
-  .add('colors      ', () => unicodeAndEmojisStress(colors))
-  .add('cli-color   ', () => unicodeAndEmojisStress(clicolor))
-  .add('nanocolors  ', () => unicodeAndEmojisStress(nanocolors))
-  .on('start', () => console.log('\n🌍 Starting: STRESS - Unicode & Emojis'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressUnicode() {
+  new bench.Suite('STRESS: Unicode & Emojis')
+    .add('ansi-aurora (eager)', () => unicodeAndEmojisStress(eager))
+    .add('ansi-aurora (lazy)', () => unicodeAndEmojisStress(lazy))
+    .add('picocolors  ', () => unicodeAndEmojisStress(picocolors))
+    .add('colorette   ', () => unicodeAndEmojisStress(colorette))
+    .add('yoctocolors ', () => unicodeAndEmojisStress(yoctocolors))
+    .add('chalk       ', () => unicodeAndEmojisStress(chalk))
+    .add('kleur       ', () => unicodeAndEmojisStress(kleur))
+    .add('ansi-colors ', () => unicodeAndEmojisStress(ansicolors))
+    .add('colors      ', () => unicodeAndEmojisStress(colors))
+    .add('cli-color   ', () => unicodeAndEmojisStress(clicolor))
+    .add('nanocolors  ', () => unicodeAndEmojisStress(nanocolors))
+    .on('start', () => console.log('\n🌍 Starting: STRESS - Unicode & Emojis'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Complex Dashboard Template')
-  .add('ansi-aurora (eager)', () => nestedTemplatingStress(eager))
-  .add('ansi-aurora (lazy)', () => nestedTemplatingStress(lazy))
-  .add('picocolors  ', () => nestedTemplatingStress(picocolors))
-  .add('colorette   ', () => nestedTemplatingStress(colorette))
-  .add('yoctocolors ', () => nestedTemplatingStress(yoctocolors))
-  .add('chalk       ', () => nestedTemplatingStress(chalk))
-  .add('kleur       ', () => nestedTemplatingStress(kleur))
-  .add('ansi-colors ', () => nestedTemplatingStress(ansicolors))
-  .add('colors      ', () => nestedTemplatingStress(colors))
-  .add('cli-color   ', () => nestedTemplatingStress(clicolor))
-  .add('nanocolors  ', () => nestedTemplatingStress(nanocolors))
-  .on('start', () => console.log('\n📋 Starting: STRESS - Complex Dashboard Template'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressDashboard() {
+  new bench.Suite('STRESS: Complex Dashboard Template')
+    .add('ansi-aurora (eager)', () => nestedTemplatingStress(eager))
+    .add('ansi-aurora (lazy)', () => nestedTemplatingStress(lazy))
+    .add('picocolors  ', () => nestedTemplatingStress(picocolors))
+    .add('colorette   ', () => nestedTemplatingStress(colorette))
+    .add('yoctocolors ', () => nestedTemplatingStress(yoctocolors))
+    .add('chalk       ', () => nestedTemplatingStress(chalk))
+    .add('kleur       ', () => nestedTemplatingStress(kleur))
+    .add('ansi-colors ', () => nestedTemplatingStress(ansicolors))
+    .add('colors      ', () => nestedTemplatingStress(colors))
+    .add('cli-color   ', () => nestedTemplatingStress(clicolor))
+    .add('nanocolors  ', () => nestedTemplatingStress(nanocolors))
+    .on('start', () => console.log('\n📋 Starting: STRESS - Complex Dashboard Template'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Large Mixed Content (25 log entries)')
-  .add('ansi-aurora (eager)', () => largeMixedContentStress(eager))
-  .add('ansi-aurora (lazy)', () => largeMixedContentStress(lazy))
-  .add('picocolors  ', () => largeMixedContentStress(picocolors))
-  .add('colorette   ', () => largeMixedContentStress(colorette))
-  .add('yoctocolors ', () => largeMixedContentStress(yoctocolors))
-  .add('chalk       ', () => largeMixedContentStress(chalk))
-  .add('kleur       ', () => largeMixedContentStress(kleur))
-  .add('ansi-colors ', () => largeMixedContentStress(ansicolors))
-  .add('colors      ', () => largeMixedContentStress(colors))
-  .add('cli-color   ', () => largeMixedContentStress(clicolor))
-  .add('nanocolors  ', () => largeMixedContentStress(nanocolors))
-  .on('start', () => console.log('\n📦 Starting: STRESS - Large Mixed Content (25 log entries)'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressLargeMixed() {
+  new bench.Suite('STRESS: Large Mixed Content (25 log entries)')
+    .add('ansi-aurora (eager)', () => largeMixedContentStress(eager))
+    .add('ansi-aurora (lazy)', () => largeMixedContentStress(lazy))
+    .add('picocolors  ', () => largeMixedContentStress(picocolors))
+    .add('colorette   ', () => largeMixedContentStress(colorette))
+    .add('yoctocolors ', () => largeMixedContentStress(yoctocolors))
+    .add('chalk       ', () => largeMixedContentStress(chalk))
+    .add('kleur       ', () => largeMixedContentStress(kleur))
+    .add('ansi-colors ', () => largeMixedContentStress(ansicolors))
+    .add('colors      ', () => largeMixedContentStress(colors))
+    .add('cli-color   ', () => largeMixedContentStress(clicolor))
+    .add('nanocolors  ', () => largeMixedContentStress(nanocolors))
+    .on('start', () => console.log('\n📦 Starting: STRESS - Large Mixed Content (25 log entries)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Advanced Color Functions (Hex/RGB/HSL)')
-  .add('ansi-aurora (eager)', () => advancedColorFunctionsTest(eager))
-  .add('ansi-aurora (lazy)', () => advancedColorFunctionsTest(lazy))
-  .add('picocolors  ', () => advancedColorFunctionsTest(picocolors))
-  .add('colorette   ', () => advancedColorFunctionsTest(colorette))
-  .add('yoctocolors ', () => advancedColorFunctionsTest(yoctocolors))
-  .add('chalk       ', () => advancedColorFunctionsTest(chalk))
-  .add('kleur       ', () => advancedColorFunctionsTest(kleur))
-  .add('ansi-colors ', () => advancedColorFunctionsTest(ansicolors))
-  .add('colors      ', () => advancedColorFunctionsTest(colors))
-  .add('cli-color   ', () => advancedColorFunctionsTest(clicolor))
-  .add('nanocolors  ', () => advancedColorFunctionsTest(nanocolors))
-  .on('start', () => console.log('\n🎨 Starting: STRESS - Advanced Color Functions (Hex/RGB/HSL)'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressAdvancedColors() {
+  new bench.Suite('STRESS: Advanced Color Functions (Hex/RGB/HSL)')
+    .add('ansi-aurora (eager)', () => advancedColorFunctionsTest(eager))
+    .add('ansi-aurora (lazy)', () => advancedColorFunctionsTest(lazy))
+    .add('picocolors  ', () => advancedColorFunctionsTest(picocolors))
+    .add('colorette   ', () => advancedColorFunctionsTest(colorette))
+    .add('yoctocolors ', () => advancedColorFunctionsTest(yoctocolors))
+    .add('chalk       ', () => advancedColorFunctionsTest(chalk))
+    .add('kleur       ', () => advancedColorFunctionsTest(kleur))
+    .add('ansi-colors ', () => advancedColorFunctionsTest(ansicolors))
+    .add('colors      ', () => advancedColorFunctionsTest(colors))
+    .add('cli-color   ', () => advancedColorFunctionsTest(clicolor))
+    .add('nanocolors  ', () => advancedColorFunctionsTest(nanocolors))
+    .on('start', () => console.log('\n🎨 Starting: STRESS - Advanced Color Functions (Hex/RGB/HSL)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-new bench.Suite('STRESS: Memory Pressure (100 styled strings)')
-  .add('ansi-aurora (eager)', () => memoryPressureTest(eager))
-  .add('ansi-aurora (lazy)', () => memoryPressureTest(lazy))
-  .add('picocolors  ', () => memoryPressureTest(picocolors))
-  .add('colorette   ', () => memoryPressureTest(colorette))
-  .add('yoctocolors ', () => memoryPressureTest(yoctocolors))
-  .add('chalk       ', () => memoryPressureTest(chalk))
-  .add('kleur       ', () => memoryPressureTest(kleur))
-  .add('ansi-colors ', () => memoryPressureTest(ansicolors))
-  .add('colors      ', () => memoryPressureTest(colors))
-  .add('cli-color   ', () => memoryPressureTest(clicolor))
-  .add('nanocolors  ', () => memoryPressureTest(nanocolors))
-  .on('start', () => console.log('\n🧠 Starting: STRESS - Memory Pressure (100 styled strings)'))
-  .on('cycle', ({ target: { name, hz } }) =>
-    console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-  )
-  .on('complete', () => console.log('\n'))
-  .run();
+function runStressMemoryPressure() {
+  new bench.Suite('STRESS: Memory Pressure (100 styled strings)')
+    .add('ansi-aurora (eager)', () => memoryPressureTest(eager))
+    .add('ansi-aurora (lazy)', () => memoryPressureTest(lazy))
+    .add('picocolors  ', () => memoryPressureTest(picocolors))
+    .add('colorette   ', () => memoryPressureTest(colorette))
+    .add('yoctocolors ', () => memoryPressureTest(yoctocolors))
+    .add('chalk       ', () => memoryPressureTest(chalk))
+    .add('kleur       ', () => memoryPressureTest(kleur))
+    .add('ansi-colors ', () => memoryPressureTest(ansicolors))
+    .add('colors      ', () => memoryPressureTest(colors))
+    .add('cli-color   ', () => memoryPressureTest(clicolor))
+    .add('nanocolors  ', () => memoryPressureTest(nanocolors))
+    .on('start', () => console.log('\n🧠 Starting: STRESS - Memory Pressure (100 styled strings)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
 
-// ==================== BENCHMARK SUMMARY ====================
-console.log('\n🎯 ULTRA COMPLEX STRESS BENCHMARKS COMPLETED!');
-console.log('\n📊 This benchmark suite tests libraries with:');
-console.log('   🔥 Extreme chaining (6+ style levels deep)');
-console.log('   📄 Real-world JSON syntax highlighting');
-console.log('   🔧 Code diff simulation with complex styling');
-console.log('   📊 Complex progress bars with multiple elements');
-console.log('   🌍 Unicode, emojis, and international text');
-console.log('   📋 Dashboard templates with conditional logic');
-console.log('   📦 Large mixed content (25 styled log entries)');
-console.log('   🎨 Advanced color functions (Hex/RGB/HSL)');
-console.log('   🧠 Memory pressure tests (100 styled strings)');
-console.log('\n💪 These tests push ANSI color libraries to their absolute limits!');
-console.log('🚀 ansi-aurora\'s lazy evaluation and optimizations should shine here.');
-console.log('\n='.repeat(60));
+// Select which suites to run (comment out entries to skip)
+const enabledSuites = [
+  'simpleTest',
+  'simpleChainedTest',
+  'nestedStringReplace',
+  // 'manyStrings',
+  // 'deeplyNested',
+  // 'stressExtremeChaining',
+  'stressRealWorldJson',
+  // 'stressCodeDiff',
+  // 'stressProgressBar',
+  // 'stressUnicode',
+  // 'stressDashboard',
+  // 'stressLargeMixed',
+  // 'stressAdvancedColors',
+  // 'stressMemoryPressure',
+];
+
+const RUNNERS = {
+  simpleTest: runSimpleTest,
+  simpleChainedTest: runSimpleChainedTest,
+  nestedStringReplace: runNestedStringReplace,
+  manyStrings: runManyStrings,
+  deeplyNested: runDeeplyNested,
+  stressExtremeChaining: runStressExtremeChaining,
+  stressRealWorldJson: runStressRealWorldJson,
+  stressCodeDiff: runStressCodeDiff,
+  stressProgressBar: runStressProgressBar,
+  stressUnicode: runStressUnicode,
+  stressDashboard: runStressDashboard,
+  stressLargeMixed: runStressLargeMixed,
+  stressAdvancedColors: runStressAdvancedColors,
+  stressMemoryPressure: runStressMemoryPressure,
+};
+
+for (const key of enabledSuites) {
+  const fn = RUNNERS[key];
+  if (typeof fn === 'function') fn();
+}
