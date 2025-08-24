@@ -26,11 +26,11 @@ export {
 
 // Stream-aware singletons
 export const auroraStdout = createAnsiAuroraLazy({
-  stream: p.stdout || process.stdout,
+  stream: p.stdout,
 });
 
 export const auroraStderr = createAnsiAuroraLazy({
-  stream: p.stderr || process.stderr,
+  stream: p.stderr,
 });
 
 // Alias for common usage: stdout

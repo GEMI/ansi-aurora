@@ -1,0 +1,414 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ANSI Aurora Demo</title>
+    <style>
+      body {
+        font-family: 'Courier New', monospace;
+        background-color: #1e1e1e;
+        color: #d4d4d4;
+        padding: 20px;
+        line-height: 1.6;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+      }
+      .demo-section {
+        background-color: #2d2d30;
+        padding: 20px;
+        border-radius: 8px;
+        margin: 20px 0;
+      }
+      .console-output {
+        background-color: #0c0c0c;
+        color: #00ff00;
+        padding: 15px;
+        border-radius: 4px;
+        font-family: 'Courier New', monospace;
+        white-space: pre-wrap;
+        overflow-x: auto;
+      }
+      h1,
+      h2 {
+        color: #569cd6;
+      }
+      code {
+        background-color: #3c3c3c;
+        padding: 2px 6px;
+        border-radius: 3px;
+        color: #ce9178;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>🌈 ANSI Aurora Library Demo</h1>
+
+      <div class="demo-section">
+        <h2>Basic Usage</h2>
+        <p>
+          This page demonstrates the ansi-aurora library with a <code>red.bold('text')</code> call.
+        </p>
+        <p>Check the browser console (F12) to see the output!</p>
+      </div>
+
+      <div class="demo-section">
+        <h2>Console Output</h2>
+        <div class="console-output" id="console-output">Loading ansi-aurora library...</div>
+      </div>
+
+      <div class="demo-section">
+        <h2>Code Example</h2>
+        <pre><code>import aurora from './index.js';
+
+// Basic red text
+console.log('Basic red:', aurora.red('Hello World'));
+
+// Chained red + bold
+console.log('Red + Bold:', aurora.red.bold('Hello World'));
+
+// Multiple chains
+console.log('Complex:', aurora.red.bold.underline('Styled Text'));</code></pre>
+      </div>
+    </div>
+
+    <script type="module">
+      // Import the createAnsiAuroraLazy function to force enable colors in browser
+      import { createAnsiAuroraLazy } from './index.js';
+
+      // Force enable colors with level 3 (truecolor) for browser demo
+      const aurora = createAnsiAuroraLazy({ level: 3 });
+
+
+        const realWorldJsonHighlighting = a => {
+          // Simulate JSON syntax highlighting with complex nesting
+          const json = `{
+            ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+                            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+                        ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],             ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ],
+            ${a.cyan('"users"')}: [
+                {
+                ${a.cyan('"id"')}: ${a.yellow('1')},
+                ${a.cyan('"name"')}: ${a.green('"John Doe"')},
+                ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
+                ${a.cyan('"status"')}: ${a.green('"active"')},
+                ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
+                ${a.cyan('"metadata"')}: {
+                    ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
+                    ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
+                    ${a.cyan('"permissions"')}: {
+                    ${a.cyan('"read"')}: ${a.magenta('true')},
+                    ${a.cyan('"write"')}: ${a.magenta('false')},
+                    ${a.cyan('"delete"')}: ${a.red('false')}
+                    }
+                }
+                }
+            ]
+            }`;
+          return json;
+        };
+
+
+        console.log(realWorldJsonHighlighting(aurora));
+
+    </script>
+  </body>
+</html>

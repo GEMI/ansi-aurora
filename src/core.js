@@ -915,6 +915,7 @@ function createNewLazyChain(styles = []) {
 }
 
 function makeLazyFormatter(open, close) {
+  console.log('makeLazyFormatter: ', open, close);
   const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
   const replace = styleName ? LAZY_COLORS[styleName].replace : open;
 
@@ -945,6 +946,7 @@ function makeLazyFormatter(open, close) {
   const styleNames = Object.keys(LAZY_COLORS);
   for (let i = 0; i < styleNames.length; i++) {
     const name = styleNames[i];
+    console.log('styleName: ', name);
     Object.defineProperty(fastFormatter, name, {
       get() {
         // Create optimized 2-style chain directly
@@ -1571,7 +1573,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     // PICOCOLORS-STYLE Advanced color functions (minimal overhead, direct string generation)
     hex: color => {
       // Check NO_COLOR environment variable first
-      if (process.env.NO_COLOR) {
+      if (p.env && p.env.NO_COLOR) {
         return str => str || '';
       }
 
@@ -1632,7 +1634,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     },
     rgb: (r, g, b) => {
       // Check NO_COLOR environment variable first
-      if (process.env.NO_COLOR) {
+      if (p.env && p.env.NO_COLOR) {
         return str => str || '';
       }
 
@@ -1920,7 +1922,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     },
     ansi256: code => {
       // Check NO_COLOR environment variable first
-      if (process.env.NO_COLOR) {
+      if (p.env && p.env.NO_COLOR) {
         return str => str || '';
       }
 

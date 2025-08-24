@@ -17,12 +17,12 @@ const lazy = createAnsiAuroraLazy(true);
 
 const simpleStringReplaceTest = a => {
   const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')}`;
+  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} `;
 };
 
 const simpleStringReplaceChainedTest = a => {
   const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')}`;
+  return `[${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} `;
 };
 
 const deeplyNested = a => {
@@ -43,7 +43,7 @@ const nestedStringReplaceTest = a => {
   const user = 'alice';
   const action = 'logged in';
   const ip = '192.168.1.100';
-  return `[${a.blue('AUTH')}] ${a.gray('user')} ${a.bold(a.green(user))} ${a.gray('action')} ${a.bold(a.cyan(action))} ${a.gray('from')} ${a.yellow(ip)}`;
+  return `[${a.underline(`${a.blue('AUTH')}] ${a.gray('user')} ${a.bold(a.green(user))}`)} ${a.gray('action')} ${a.bold(a.cyan(action))} ${a.gray('from')} ${a.yellow(ip)}`;
 };
 
 const manyStrings = a => {
@@ -382,13 +382,13 @@ function runStressRealWorldJson() {
     .add('ansi-aurora (lazy)', () => realWorldJsonHighlighting(lazy))
     .add('picocolors  ', () => realWorldJsonHighlighting(picocolors))
     .add('colorette   ', () => realWorldJsonHighlighting(colorette))
-    .add('yoctocolors ', () => realWorldJsonHighlighting(yoctocolors))
-    .add('chalk       ', () => realWorldJsonHighlighting(chalk))
-    .add('kleur       ', () => realWorldJsonHighlighting(kleur))
-    .add('ansi-colors ', () => realWorldJsonHighlighting(ansicolors))
-    .add('colors      ', () => realWorldJsonHighlighting(colors))
-    .add('cli-color   ', () => realWorldJsonHighlighting(clicolor))
-    .add('nanocolors  ', () => realWorldJsonHighlighting(nanocolors))
+    // .add('yoctocolors ', () => realWorldJsonHighlighting(yoctocolors))
+    // .add('chalk       ', () => realWorldJsonHighlighting(chalk))
+    // .add('kleur       ', () => realWorldJsonHighlighting(kleur))
+    // .add('ansi-colors ', () => realWorldJsonHighlighting(ansicolors))
+    // .add('colors      ', () => realWorldJsonHighlighting(colors))
+    // .add('cli-color   ', () => realWorldJsonHighlighting(clicolor))
+    // .add('nanocolors  ', () => realWorldJsonHighlighting(nanocolors))
     .on('start', () => console.log('\n📄 Starting: STRESS - Real-world JSON Syntax Highlighting'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
