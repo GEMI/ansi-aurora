@@ -220,33 +220,33 @@ ${a.gray('└')}${'─'.repeat(50)}${a.gray('┘')}`;
 };
 
 const largeMixedContentStress = a => {
-  // Process a large amount of mixed content with various styling
+  // Process a large amount of mixed content with various styling (nested API only)
   const logEntries = [];
   const levels = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
   const services = ['auth', 'api', 'db', 'cache', 'queue', 'worker', 'proxy'];
   const ips = ['192.168.1.100', '10.0.0.25', '172.16.0.45', '203.0.113.20'];
   
   for (let i = 0; i < 25; i++) {
-    const timestamp = a.dim.gray(`2024-01-0${(i % 9) + 1} ${String(i % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`);
-    const service = a.cyan.bold(`[${services[i % services.length]}]`);
+    const timestamp = a.dim(a.gray(`2024-01-0${(i % 9) + 1} ${String(i % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`));
+    const service = a.cyan(a.bold(`[${services[i % services.length]}]`));
     const level = levels[i % levels.length];
     const ip = a.yellow(ips[i % ips.length]);
     
     let styledLevel;
     switch(level) {
-      case 'DEBUG': styledLevel = a.dim.blue(level); break;
-      case 'INFO':  styledLevel = a.green.bold(level); break;
-      case 'WARN':  styledLevel = a.bgYellow.black.bold(level); break;
-      case 'ERROR': styledLevel = a.bgRed.white.bold(level); break;
-      case 'FATAL': styledLevel = a.bgMagenta.white.bold.blink(level); break;
+      case 'DEBUG': styledLevel = a.dim(a.blue(level)); break;
+      case 'INFO':  styledLevel = a.green(a.bold(level)); break;
+      case 'WARN':  styledLevel = a.bgYellow(a.black(a.bold(level))); break;
+      case 'ERROR': styledLevel = a.bgRed(a.white(a.bold(level))); break;
+      case 'FATAL': styledLevel = a.bgMagenta(a.white(a.bold(a.blink(level)))); break;
     }
     
     const messages = [
-      `User authentication ${a.green('successful')} for ${a.cyan.underline('user@example.com')}`,
+      `User authentication ${a.green('successful')} for ${a.cyan(a.underline('user@example.com'))}`,
       `Database query ${a.red('failed')} - ${a.yellow('connection timeout')} after ${a.bold('5000ms')}`,
-      `Cache ${a.blue('hit')} for key ${a.italic.magenta('"user:session:abc123"')} - ${a.green('retrieved in 2ms')}`,
-      `Rate limit ${a.bgRed.white('exceeded')} for IP ${ip} - ${a.strikethrough('blocked for 60s')}`,
-      `Memory usage ${a.yellow('high')} - ${a.bold.red('89.5%')} of ${a.cyan('8GB')} allocated`
+      `Cache ${a.blue('hit')} for key ${a.italic(a.magenta('"user:session:abc123"'))} - ${a.green('retrieved in 2ms')}`,
+      `Rate limit ${a.bgRed(a.white('exceeded'))} for IP ${ip} - ${a.strikethrough('blocked for 60s')}`,
+      `Memory usage ${a.yellow('high')} - ${a.bold(a.red('89.5%'))} of ${a.cyan('8GB')} allocated`
     ];
     
     const message = messages[i % messages.length];
@@ -257,12 +257,6 @@ const largeMixedContentStress = a => {
 };
 
 const advancedColorFunctionsTest = a => {
-  // Test advanced color functions (hex, rgb, hsl, etc.) if available
-  if (!a.hex || !a.rgb) {
-    // Fallback for libraries that don't support advanced colors
-    return `${a.red('Advanced colors not supported')} - ${a.yellow('using fallback colors')}`;
-  }
-  
   const hexColors = a.hex('#FF5733')('Hex Color #FF5733') + ' ' + 
                    a.bgHex('#33FF57')(a.black('Background Hex'));
   const rgbColors = a.rgb(255, 87, 51)('RGB(255,87,51)') + ' ' +
@@ -290,7 +284,7 @@ const memoryPressureTest = a => {
                   a.italic.cyan(`Progress: ${((i / 100) * 100).toFixed(1)}%`);
     results.push(styled);
   }
-  return results.slice(0, 10).join(' | '); // Only return first 10 to avoid console spam
+  return results.join(' | ');
 };
 
 // Benchmark suites as callable runners
@@ -697,20 +691,20 @@ function runStressMemoryPressure() {
 
 // Select which suites to run (comment out entries to skip)
 const enabledSuites = [
-  'simpleTestNesting',
-  'simpleTestChaining',
-  'complexStyledTestChaining',
-  'complexStyledTestNesting',
-  'nestedStringReplaceNesting',
-  'nestedStringReplaceChaining',
-  'manyStringsChaining',
-  'manyStringsNesting',
-  'deeplyNestedNesting',
-  'deeplyNestedChaining',
-  'stressExtremeChaining',
-  'stressRealWorldJson',
-  'stressCodeDiff',
-  'stressProgressBar',
+  // 'simpleTestNesting',
+  // 'simpleTestChaining',
+  // 'complexStyledTestChaining',
+  // 'complexStyledTestNesting',
+  // 'nestedStringReplaceNesting',
+  // 'nestedStringReplaceChaining',
+  // 'manyStringsChaining',
+  // 'manyStringsNesting',
+  // 'deeplyNestedNesting',
+  // 'deeplyNestedChaining',
+  // 'stressExtremeChaining',
+  // 'stressRealWorldJson',
+  // 'stressCodeDiff',
+  // 'stressProgressBar',
   'stressUnicode',
   'stressDashboard',
   'stressLargeMixed',
