@@ -15,17 +15,27 @@ const eager = aurora;
 const lazy = createAnsiAuroraLazy(true);
 
 
-const simpleStringReplaceTest = a => {
+const simpleStringReplaceTestNesting = a => {
   const ts = '2025-01-01 12:34:56';
   return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} `;
 };
 
-const simpleStringReplaceChainedTest = a => {
+const simpleStringReplaceTestChaining = a => {
+  const ts = '2025-01-01 12:34:56';
+  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} `;
+};
+
+const complexStyledTestChaining = a => {
   const ts = '2025-01-01 12:34:56';
   return `[${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} `;
 };
 
-const deeplyNested = a => {
+const complexStyledTestNesting = a => {
+  const ts = '2025-01-01 12:34:56';
+  return `[${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} `;
+};
+
+const deeplyNestedTestNesting = a => {
   const ts = a.gray('2025-01-01 12:34:56');
   const scope = a.magenta('[db]');
   const level = a.bold(a.underline(a.red('ERROR')));
@@ -39,14 +49,35 @@ const deeplyNested = a => {
   return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
 };
 
-const nestedStringReplaceTest = a => {
+const deeplyNestedTestChaining = a => {
+  const ts = a.gray('2025-01-01 12:34:56');
+  const scope = a.magenta('[db]');
+  const level = a.bold.underline.red('ERROR');
+  const msg = a.bold('Failed to connect to database');
+  const header = `${ts} ${scope} ${level} ${msg}`;
+
+  const detail = `host=${a.yellow('db.prod.internal')} port=${a.yellow('5432')} user=${a.cyan('service')}`;
+  const hint = a.dim('Retrying in ') + a.bold.yellow('5s') + a.dim(' ...');
+  const caret = a.dim('    at ') + a.bold.cyan('connect (src/db.ts:42:13)');
+
+  return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
+};
+
+const nestedStringReplaceTestNesting = a => {
   const user = 'alice';
   const action = 'logged in';
   const ip = '192.168.1.100';
   return `[${a.underline(`${a.blue('AUTH')}] ${a.gray('user')} ${a.bold(a.green(user))}`)} ${a.gray('action')} ${a.bold(a.cyan(action))} ${a.gray('from')} ${a.yellow(ip)}`;
 };
 
-const manyStrings = a => {
+const nestedStringReplaceTestChaining = a => {
+  const user = 'alice';
+  const action = 'logged in';
+  const ip = '192.168.1.100';
+  return `[${a.underline(`${a.blue('AUTH')}] ${a.gray('user')} ${a.bold.green(user)}`)} ${a.gray('action')} ${a.bold.cyan(action)} ${a.gray('from')} ${a.yellow(ip)}`;
+};
+
+const manyStringsTestChaining = a => {
   const lines = [
     `${a.gray('12:00:00')} ${a.bold.magenta('GET')} /health ${a.green('200')} ${a.gray('3ms')}`,
     `${a.gray('12:00:01')} ${a.underline.blue('POST')} /api/login ${a.bgYellow.black('302')} ${a.dim('15ms')}`,
@@ -57,6 +88,21 @@ const manyStrings = a => {
     `${a.gray('12:00:06')} ${a.bold.underline.redBright('HEAD')} /api/status ${a.bgWhite.black('301')} ${a.dim.blue('5ms')}`,
     `${a.gray('12:00:07')} ${a.bgGray.white('OPTIONS')} /api/help ${a.yellowBright('200')} ${a.bold.green('2ms')}`,
     `${a.gray('12:00:08')} ${a.bold.inverse.bgBlue.white('TRACE')} /api/debug ${a.magentaBright('418')} ${a.italic.cyan('42ms')}`,
+  ];
+  return lines.join('\n');
+};
+
+const manyStringsTestNesting = a => {
+  const lines = [
+    `${a.gray('12:00:00')} ${a.bold(a.magenta('GET'))} /health ${a.green('200')} ${a.gray('3ms')}`,
+    `${a.gray('12:00:01')} ${a.underline(a.blue('POST'))} /api/login ${a.bgYellow(a.black('302'))} ${a.dim('15ms')}`,
+    `${a.gray('12:00:02')} ${a.inverse(a.cyan('GET'))} /api/data ${a.bgRed(a.white('500'))} ${a.italic(a.gray('21ms'))}`,
+    `${a.gray('12:00:03')} ${a.bold(a.bgMagenta(a.white('PUT')))} /api/user ${a.bgGreen(a.black('201'))} ${a.strikethrough(a.red('7ms'))}`,
+    `${a.gray('12:00:04')} ${a.yellowBright('DELETE')} /api/item ${a.bold(a.redBright('404'))} ${a.bgBlue(a.white('12ms'))}`,
+    `${a.gray('12:00:05')} ${a.bgCyan(a.black('PATCH'))} /api/settings ${a.greenBright('204')} ${a.hidden('0ms')}`,
+    `${a.gray('12:00:06')} ${a.bold(a.underline(a.redBright('HEAD')))} /api/status ${a.bgWhite(a.black('301'))} ${a.dim(a.blue('5ms'))}`,
+    `${a.gray('12:00:07')} ${a.bgGray(a.white('OPTIONS'))} /api/help ${a.yellowBright('200')} ${a.bold(a.green('2ms'))}`,
+    `${a.gray('12:00:08')} ${a.bold(a.inverse(a.bgBlue(a.white('TRACE'))))} /api/debug ${a.magentaBright('418')} ${a.italic(a.cyan('42ms'))}`,
   ];
   return lines.join('\n');
 };
@@ -248,20 +294,20 @@ const memoryPressureTest = a => {
 };
 
 // Benchmark suites as callable runners
-function runSimpleTest() {
-  new bench.Suite('Simple Test')
-    .add('ansi-aurora (eager)', () => simpleStringReplaceTest(eager))
-    .add('ansi-aurora (lazy)', () => simpleStringReplaceTest(lazy))
-    .add('picocolors  ', () => simpleStringReplaceTest(picocolors))
-    .add('nanocolors  ', () => simpleStringReplaceTest(nanocolors))
-    .add('yoctocolors ', () => simpleStringReplaceTest(yoctocolors))
-    .add('colorette   ', () => simpleStringReplaceTest(colorette))
-    .add('chalk       ', () => simpleStringReplaceTest(chalk))
-    .add('kleur       ', () => simpleStringReplaceTest(kleur))
-    .add('ansi-colors ', () => simpleStringReplaceTest(ansicolors))
-    .add('colors      ', () => simpleStringReplaceTest(colors))
-    .add('cli-color   ', () => simpleStringReplaceTest(clicolor))
-    .on('start', () => console.log('\nStarting: Simple Test'))
+function runSimpleTestNesting() {
+  new bench.Suite('Simple Test (Nesting)')
+    .add('ansi-aurora (eager)', () => simpleStringReplaceTestNesting(eager))
+    .add('ansi-aurora (lazy)', () => simpleStringReplaceTestNesting(lazy))
+    .add('picocolors  ', () => simpleStringReplaceTestNesting(picocolors))
+    .add('nanocolors  ', () => simpleStringReplaceTestNesting(nanocolors))
+    .add('yoctocolors ', () => simpleStringReplaceTestNesting(yoctocolors))
+    .add('colorette   ', () => simpleStringReplaceTestNesting(colorette))
+    .add('chalk       ', () => simpleStringReplaceTestNesting(chalk))
+    .add('kleur       ', () => simpleStringReplaceTestNesting(kleur))
+    .add('ansi-colors ', () => simpleStringReplaceTestNesting(ansicolors))
+    .add('colors      ', () => simpleStringReplaceTestNesting(colors))
+    .add('cli-color   ', () => simpleStringReplaceTestNesting(clicolor))
+    .on('start', () => console.log('\nStarting: Simple Test (Nesting)'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
     )
@@ -269,20 +315,20 @@ function runSimpleTest() {
     .run();
 }
 
-function runSimpleChainedTest() {
-  new bench.Suite('Simple Chained Test')
-    .add('ansi-aurora (eager)', () => simpleStringReplaceChainedTest(eager))
-    .add('ansi-aurora (lazy)', () => simpleStringReplaceChainedTest(lazy))
-    .add('picocolors  ', () => simpleStringReplaceChainedTest(picocolors))
-    .add('nanocolors  ', () => simpleStringReplaceChainedTest(nanocolors))
-    .add('yoctocolors ', () => simpleStringReplaceChainedTest(yoctocolors))
-    .add('colorette   ', () => simpleStringReplaceChainedTest(colorette))
-    .add('chalk       ', () => simpleStringReplaceChainedTest(chalk))
-    .add('kleur       ', () => simpleStringReplaceChainedTest(kleur))
-    .add('ansi-colors ', () => simpleStringReplaceChainedTest(ansicolors))
-    .add('colors      ', () => simpleStringReplaceChainedTest(colors))
-    .add('cli-color   ', () => simpleStringReplaceChainedTest(clicolor))
-    .on('start', () => console.log('\nStarting: Simple Chained Test'))
+function runSimpleTestChaining() {
+  new bench.Suite('Simple Test (Chaining)')
+    .add('ansi-aurora (eager)', () => simpleStringReplaceTestChaining(eager))
+    .add('ansi-aurora (lazy)', () => simpleStringReplaceTestChaining(lazy))
+    .add('picocolors  ', () => simpleStringReplaceTestChaining(picocolors))
+    .add('nanocolors  ', () => simpleStringReplaceTestChaining(nanocolors))
+    .add('yoctocolors ', () => simpleStringReplaceTestChaining(yoctocolors))
+    .add('colorette   ', () => simpleStringReplaceTestChaining(colorette))
+    .add('chalk       ', () => simpleStringReplaceTestChaining(chalk))
+    .add('kleur       ', () => simpleStringReplaceTestChaining(kleur))
+    .add('ansi-colors ', () => simpleStringReplaceTestChaining(ansicolors))
+    .add('colors      ', () => simpleStringReplaceTestChaining(colors))
+    .add('cli-color   ', () => simpleStringReplaceTestChaining(clicolor))
+    .on('start', () => console.log('\nStarting: Simple Test (Chaining)'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
     )
@@ -290,20 +336,20 @@ function runSimpleChainedTest() {
     .run();
 }
 
-function runNestedStringReplace() {
-  new bench.Suite('Test for Nested String Replace')
-    .add('ansi-aurora (eager)', () => nestedStringReplaceTest(eager))
-    .add('ansi-aurora (lazy)', () => nestedStringReplaceTest(lazy))
-    .add('picocolors  ', () => nestedStringReplaceTest(picocolors))
-    .add('nanocolors  ', () => nestedStringReplaceTest(nanocolors))
-    .add('yoctocolors ', () => nestedStringReplaceTest(yoctocolors))
-    .add('colorette   ', () => nestedStringReplaceTest(colorette))
-    .add('chalk       ', () => nestedStringReplaceTest(chalk))
-    .add('kleur       ', () => nestedStringReplaceTest(kleur))
-    .add('ansi-colors ', () => nestedStringReplaceTest(ansicolors))
-    .add('colors      ', () => nestedStringReplaceTest(colors))
-    .add('cli-color   ', () => nestedStringReplaceTest(clicolor))
-    .on('start', () => console.log('\nStarting: Nested String Replace Test'))
+function runComplexStyledTestChaining() {
+  new bench.Suite('Complex Styled Test (Chaining)')
+    .add('ansi-aurora (eager)', () => complexStyledTestChaining(eager))
+    .add('ansi-aurora (lazy)', () => complexStyledTestChaining(lazy))
+    .add('picocolors  ', () => complexStyledTestChaining(picocolors))
+    .add('nanocolors  ', () => complexStyledTestChaining(nanocolors))
+    .add('yoctocolors ', () => complexStyledTestChaining(yoctocolors))
+    .add('colorette   ', () => complexStyledTestChaining(colorette))
+    .add('chalk       ', () => complexStyledTestChaining(chalk))
+    .add('kleur       ', () => complexStyledTestChaining(kleur))
+    .add('ansi-colors ', () => complexStyledTestChaining(ansicolors))
+    .add('colors      ', () => complexStyledTestChaining(colors))
+    .add('cli-color   ', () => complexStyledTestChaining(clicolor))
+    .on('start', () => console.log('\nStarting: Complex Styled Test (Chaining)'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
     )
@@ -311,20 +357,20 @@ function runNestedStringReplace() {
     .run();
 }
 
-function runManyStrings() {
-  new bench.Suite('Test for dealing with many closers')
-    .add('ansi-aurora (eager)', () => manyStrings(eager))
-    .add('ansi-aurora (lazy)', () => manyStrings(lazy))
-    .add('picocolors  ', () => manyStrings(picocolors))
-    .add('nanocolors  ', () => manyStrings(nanocolors))
-    .add('yoctocolors ', () => manyStrings(yoctocolors))
-    .add('colorette   ', () => manyStrings(colorette))
-    .add('chalk       ', () => manyStrings(chalk))
-    .add('kleur       ', () => manyStrings(kleur))
-    .add('ansi-colors ', () => manyStrings(ansicolors))
-    .add('colors      ', () => manyStrings(colors))
-    .add('cli-color   ', () => manyStrings(clicolor))
-    .on('start', () => console.log('\nStarting: Many Strings Test'))
+function runComplexStyledTestNesting() {
+  new bench.Suite('Complex Styled Test (Nesting)')
+    .add('ansi-aurora (eager)', () => complexStyledTestNesting(eager))
+    .add('ansi-aurora (lazy)', () => complexStyledTestNesting(lazy))
+    .add('picocolors  ', () => complexStyledTestNesting(picocolors))
+    .add('nanocolors  ', () => complexStyledTestNesting(nanocolors))
+    .add('yoctocolors ', () => complexStyledTestNesting(yoctocolors))
+    .add('colorette   ', () => complexStyledTestNesting(colorette))
+    .add('chalk       ', () => complexStyledTestNesting(chalk))
+    .add('kleur       ', () => complexStyledTestNesting(kleur))
+    .add('ansi-colors ', () => complexStyledTestNesting(ansicolors))
+    .add('colors      ', () => complexStyledTestNesting(colors))
+    .add('cli-color   ', () => complexStyledTestNesting(clicolor))
+    .on('start', () => console.log('\nStarting: Complex Styled Test (Nesting)'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
     )
@@ -332,20 +378,125 @@ function runManyStrings() {
     .run();
 }
 
-function runDeeplyNested() {
-  new bench.Suite('Test for Deeply Nested structures')
-    .add('ansi-aurora (eager)', () => deeplyNested(eager))
-    .add('ansi-aurora (lazy)', () => deeplyNested(lazy))
-    .add('picocolors  ', () => deeplyNested(picocolors))
-    .add('colorette   ', () => deeplyNested(colorette))
-    .add('yoctocolors ', () => deeplyNested(yoctocolors))
-    .add('chalk       ', () => deeplyNested(chalk))
-    .add('kleur       ', () => deeplyNested(kleur))
-    .add('ansi-colors ', () => deeplyNested(ansicolors))
-    .add('colors      ', () => deeplyNested(colors))
-    .add('cli-color   ', () => deeplyNested(clicolor))
-    .add('nanocolors  ', () => deeplyNested(nanocolors))
-    .on('start', () => console.log('\nStarting: Deeply Nested structures Test'))
+function runNestedStringReplaceNesting() {
+  new bench.Suite('Nested String Replace (Nesting)')
+    .add('ansi-aurora (eager)', () => nestedStringReplaceTestNesting(eager))
+    .add('ansi-aurora (lazy)', () => nestedStringReplaceTestNesting(lazy))
+    .add('picocolors  ', () => nestedStringReplaceTestNesting(picocolors))
+    .add('nanocolors  ', () => nestedStringReplaceTestNesting(nanocolors))
+    .add('yoctocolors ', () => nestedStringReplaceTestNesting(yoctocolors))
+    .add('colorette   ', () => nestedStringReplaceTestNesting(colorette))
+    .add('chalk       ', () => nestedStringReplaceTestNesting(chalk))
+    .add('kleur       ', () => nestedStringReplaceTestNesting(kleur))
+    .add('ansi-colors ', () => nestedStringReplaceTestNesting(ansicolors))
+    .add('colors      ', () => nestedStringReplaceTestNesting(colors))
+    .add('cli-color   ', () => nestedStringReplaceTestNesting(clicolor))
+    .on('start', () => console.log('\nStarting: Nested String Replace (Nesting)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
+
+function runNestedStringReplaceChaining() {
+  new bench.Suite('Nested String Replace (Chaining)')
+    .add('ansi-aurora (eager)', () => nestedStringReplaceTestChaining(eager))
+    .add('ansi-aurora (lazy)', () => nestedStringReplaceTestChaining(lazy))
+    .add('picocolors  ', () => nestedStringReplaceTestChaining(picocolors))
+    .add('nanocolors  ', () => nestedStringReplaceTestChaining(nanocolors))
+    .add('yoctocolors ', () => nestedStringReplaceTestChaining(yoctocolors))
+    .add('colorette   ', () => nestedStringReplaceTestChaining(colorette))
+    .add('chalk       ', () => nestedStringReplaceTestChaining(chalk))
+    .add('kleur       ', () => nestedStringReplaceTestChaining(kleur))
+    .add('ansi-colors ', () => nestedStringReplaceTestChaining(ansicolors))
+    .add('colors      ', () => nestedStringReplaceTestChaining(colors))
+    .add('cli-color   ', () => nestedStringReplaceTestChaining(clicolor))
+    .on('start', () => console.log('\nStarting: Nested String Replace (Chaining)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
+
+function runManyStringsChaining() {
+  new bench.Suite('Many Strings (Chaining)')
+    .add('ansi-aurora (eager)', () => manyStringsTestChaining(eager))
+    .add('ansi-aurora (lazy)', () => manyStringsTestChaining(lazy))
+    .add('picocolors  ', () => manyStringsTestChaining(picocolors))
+    .add('nanocolors  ', () => manyStringsTestChaining(nanocolors))
+    .add('yoctocolors ', () => manyStringsTestChaining(yoctocolors))
+    .add('colorette   ', () => manyStringsTestChaining(colorette))
+    .add('chalk       ', () => manyStringsTestChaining(chalk))
+    .add('kleur       ', () => manyStringsTestChaining(kleur))
+    .add('ansi-colors ', () => manyStringsTestChaining(ansicolors))
+    .add('colors      ', () => manyStringsTestChaining(colors))
+    .add('cli-color   ', () => manyStringsTestChaining(clicolor))
+    .on('start', () => console.log('\nStarting: Many Strings (Chaining)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
+
+function runManyStringsNesting() {
+  new bench.Suite('Many Strings (Nesting)')
+    .add('ansi-aurora (eager)', () => manyStringsTestNesting(eager))
+    .add('ansi-aurora (lazy)', () => manyStringsTestNesting(lazy))
+    .add('picocolors  ', () => manyStringsTestNesting(picocolors))
+    .add('nanocolors  ', () => manyStringsTestNesting(nanocolors))
+    .add('yoctocolors ', () => manyStringsTestNesting(yoctocolors))
+    .add('colorette   ', () => manyStringsTestNesting(colorette))
+    .add('chalk       ', () => manyStringsTestNesting(chalk))
+    .add('kleur       ', () => manyStringsTestNesting(kleur))
+    .add('ansi-colors ', () => manyStringsTestNesting(ansicolors))
+    .add('colors      ', () => manyStringsTestNesting(colors))
+    .add('cli-color   ', () => manyStringsTestNesting(clicolor))
+    .on('start', () => console.log('\nStarting: Many Strings (Nesting)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
+
+function runDeeplyNestedNesting() {
+  new bench.Suite('Deeply Nested Structures (Nesting)')
+    .add('ansi-aurora (eager)', () => deeplyNestedTestNesting(eager))
+    .add('ansi-aurora (lazy)', () => deeplyNestedTestNesting(lazy))
+    .add('picocolors  ', () => deeplyNestedTestNesting(picocolors))
+    .add('colorette   ', () => deeplyNestedTestNesting(colorette))
+    .add('yoctocolors ', () => deeplyNestedTestNesting(yoctocolors))
+    .add('chalk       ', () => deeplyNestedTestNesting(chalk))
+    .add('kleur       ', () => deeplyNestedTestNesting(kleur))
+    .add('ansi-colors ', () => deeplyNestedTestNesting(ansicolors))
+    .add('colors      ', () => deeplyNestedTestNesting(colors))
+    .add('cli-color   ', () => deeplyNestedTestNesting(clicolor))
+    .add('nanocolors  ', () => deeplyNestedTestNesting(nanocolors))
+    .on('start', () => console.log('\nStarting: Deeply Nested Structures (Nesting)'))
+    .on('cycle', ({ target: { name, hz } }) =>
+      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
+    )
+    .on('complete', () => console.log('\n'))
+    .run();
+}
+
+function runDeeplyNestedChaining() {
+  new bench.Suite('Deeply Nested Structures (Chaining)')
+    .add('ansi-aurora (eager)', () => deeplyNestedTestChaining(eager))
+    .add('ansi-aurora (lazy)', () => deeplyNestedTestChaining(lazy))
+    .add('picocolors  ', () => deeplyNestedTestChaining(picocolors))
+    .add('colorette   ', () => deeplyNestedTestChaining(colorette))
+    .add('yoctocolors ', () => deeplyNestedTestChaining(yoctocolors))
+    .add('chalk       ', () => deeplyNestedTestChaining(chalk))
+    .add('kleur       ', () => deeplyNestedTestChaining(kleur))
+    .add('ansi-colors ', () => deeplyNestedTestChaining(ansicolors))
+    .add('colors      ', () => deeplyNestedTestChaining(colors))
+    .add('cli-color   ', () => deeplyNestedTestChaining(clicolor))
+    .add('nanocolors  ', () => deeplyNestedTestChaining(nanocolors))
+    .on('start', () => console.log('\nStarting: Deeply Nested Structures (Chaining)'))
     .on('cycle', ({ target: { name, hz } }) =>
       console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
     )
@@ -546,11 +697,16 @@ function runStressMemoryPressure() {
 
 // Select which suites to run (comment out entries to skip)
 const enabledSuites = [
-  'simpleTest',
-  'simpleChainedTest',
-  'nestedStringReplace',
-  'manyStrings',
-  'deeplyNested',
+  'simpleTestNesting',
+  'simpleTestChaining',
+  'complexStyledTestChaining',
+  'complexStyledTestNesting',
+  'nestedStringReplaceNesting',
+  'nestedStringReplaceChaining',
+  'manyStringsChaining',
+  'manyStringsNesting',
+  'deeplyNestedNesting',
+  'deeplyNestedChaining',
   'stressExtremeChaining',
   'stressRealWorldJson',
   'stressCodeDiff',
@@ -563,11 +719,16 @@ const enabledSuites = [
 ];
 
 const RUNNERS = {
-  simpleTest: runSimpleTest,
-  simpleChainedTest: runSimpleChainedTest,
-  nestedStringReplace: runNestedStringReplace,
-  manyStrings: runManyStrings,
-  deeplyNested: runDeeplyNested,
+  simpleTestNesting: runSimpleTestNesting,
+  simpleTestChaining: runSimpleTestChaining,
+  complexStyledTestChaining: runComplexStyledTestChaining,
+  complexStyledTestNesting: runComplexStyledTestNesting,
+  nestedStringReplaceNesting: runNestedStringReplaceNesting,
+  nestedStringReplaceChaining: runNestedStringReplaceChaining,
+  manyStringsChaining: runManyStringsChaining,
+  manyStringsNesting: runManyStringsNesting,
+  deeplyNestedNesting: runDeeplyNestedNesting,
+  deeplyNestedChaining: runDeeplyNestedChaining,
   stressExtremeChaining: runStressExtremeChaining,
   stressRealWorldJson: runStressRealWorldJson,
   stressCodeDiff: runStressCodeDiff,

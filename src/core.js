@@ -915,7 +915,7 @@ function createNewLazyChain(styles = []) {
 }
 
 function makeLazyFormatter(open, close) {
-  console.log('makeLazyFormatter: ', open, close);
+  // console.log('makeLazyFormatter: ', open, close);
   const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
   const replace = styleName ? LAZY_COLORS[styleName].replace : open;
 
@@ -946,7 +946,7 @@ function makeLazyFormatter(open, close) {
   const styleNames = Object.keys(LAZY_COLORS);
   for (let i = 0; i < styleNames.length; i++) {
     const name = styleNames[i];
-    console.log('styleName: ', name);
+    //console.log('styleName: ', name);
     Object.defineProperty(fastFormatter, name, {
       get() {
         // Create optimized 2-style chain directly
@@ -1040,23 +1040,8 @@ class Instance {
     const level = options.level ?? detectColorLevel();
     const enabled = level > 0;
 
-    this.redBright = makeLazyFormatter(ANSI_CODES.BRIGHT_RED, ANSI_CODES.FG_RESET);
-    this.greenBright = makeLazyFormatter(ANSI_CODES.BRIGHT_GREEN, ANSI_CODES.FG_RESET);
-    this.yellowBright = makeLazyFormatter(ANSI_CODES.BRIGHT_YELLOW, ANSI_CODES.FG_RESET);
-    this.blueBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLUE, ANSI_CODES.FG_RESET);
-    this.magentaBright = makeLazyFormatter(ANSI_CODES.BRIGHT_MAGENTA, ANSI_CODES.FG_RESET);
-    this.cyanBright = makeLazyFormatter(ANSI_CODES.BRIGHT_CYAN, ANSI_CODES.FG_RESET);
-    this.whiteBright = makeLazyFormatter(ANSI_CODES.BRIGHT_WHITE, ANSI_CODES.FG_RESET);
-    this.blackBright = makeLazyFormatter(ANSI_CODES.BRIGHT_BLACK, ANSI_CODES.FG_RESET);
-    this.bgRedBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_RED, ANSI_CODES.BG_RESET);
-    this.bgGreenBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_GREEN, ANSI_CODES.BG_RESET);
-    this.bgYellowBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_YELLOW, ANSI_CODES.BG_RESET);
-    this.bgBlueBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLUE, ANSI_CODES.BG_RESET);
-    this.bgMagentaBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_MAGENTA, ANSI_CODES.BG_RESET);
-    this.bgCyanBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_CYAN, ANSI_CODES.BG_RESET);
-    this.bgWhiteBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_WHITE, ANSI_CODES.BG_RESET);
-    this.bgBlackBright = makeLazyFormatter(ANSI_CODES.BG_BRIGHT_BLACK, ANSI_CODES.BG_RESET);
-    this.inverse = makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE);
+    // Use pre-compiled formatters for better performance
+    Object.assign(this, PRECOMPILED_LAZY_FORMATTERS);
     // PICOCOLORS-STYLE Advanced color functions for Instance class
     if (enabled) {
       this.hex = color => {
