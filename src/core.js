@@ -546,76 +546,6 @@ function createBasicAnsiFunction(name, palette, isBg) {
   };
 }
 
-const LAZY_TOKEN = Symbol('aurora-lazy');
-
-function createLazyNode(type, value) {
-  return { type, value };
-}
-
-function createLazyString(root) {
-  const self = {
-    [LAZY_TOKEN]: true,
-    _root: root,
-    toString() {
-      if (self._root.type === 'wrap') {
-        const child = self._root.value.child;
-        if (child.type === 'text') {
-          const style = self._root.value.style;
-          return style.open + child.value + style.close;
-        }
-      }
-
-      const parts = [];
-      const renderStack = [self._root, 0];
-      const styleStack = [];
-
-      while (renderStack.length) {
-        const state = renderStack.pop();
-        const node = renderStack.pop();
-        if (node.type === 'text') {
-          parts.push(node.value);
-          continue;
-        }
-        const style = node.value.style;
-        if (state === 0) {
-          parts.push(style.open);
-          styleStack.push(style);
-          renderStack.push(node, 1);
-          renderStack.push(node.value.child, 0);
-        } else {
-          styleStack.pop();
-          parts.push(style.close);
-          // If this close resets a category, re-open the nearest outer style with same group
-          if (style.groupKey === 'reset') {
-            // Reset-all: restore all active outers in order
-            for (let i = 0; i < styleStack.length; i++) {
-              parts.push(styleStack[i].open);
-            }
-          } else {
-            // Find the most recent outer style of the same type (color, bg, etc.)
-            for (let i = styleStack.length - 1; i >= 0; i--) {
-              const outer = styleStack[i];
-              if (outer.groupKey === style.groupKey) {
-                parts.push(outer.open);
-                break;
-              }
-            }
-          }
-        }
-      }
-      return parts.join('');
-    },
-    [Symbol.toPrimitive]() {
-      return self.toString();
-    },
-  };
-  return self;
-}
-
-function isLazyString(value) {
-  return !!(value && value[LAZY_TOKEN]);
-}
-
 const makeStyle = (open, close) => {
   // Categorize styles by their reset type for proper nesting restoration
   let groupKey;
@@ -871,18 +801,6 @@ function createNewLazyChain(styles = []) {
     .join('');
 
   const chainFunction = function (input) {
-    if (typeof input !== 'string' && isLazyString(input)) {
-      // Handle lazy strings with AST building
-      let result = input._root;
-      for (const style of styles) {
-        result = createLazyNode('wrap', {
-          style: makeStyle(style.open, style.close),
-          child: result,
-        });
-      }
-      return createLazyString(result);
-    }
-
     // Ultra-fast string coercion: avoid template literal overhead
     const str = input + '';
     if (str.length === 0) return '';
@@ -923,20 +841,6 @@ function createChain2(style1, style2) {
   const closeCombined = style2.close + style1.close;
 
   const chainFunction = function (input) {
-    if (typeof input !== 'string' && isLazyString(input)) {
-      // Handle lazy strings with AST building
-      let result = input._root;
-      result = createLazyNode('wrap', {
-        style: makeStyle(style1.open, style1.close),
-        child: result,
-      });
-      result = createLazyNode('wrap', {
-        style: makeStyle(style2.open, style2.close),
-        child: result,
-      });
-      return createLazyString(result);
-    }
-
     // Ultra-fast string coercion: avoid template literal overhead
     const str = typeof input === 'string' ? input : String(input);
     if (str.length === 0) return '';
