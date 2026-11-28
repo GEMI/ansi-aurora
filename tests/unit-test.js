@@ -658,26 +658,20 @@ class AnsiFormattingTests {
   }
 
   static testColorLevelBasic256Truecolor(runner) {
-    // Simulate level via env var FORCE_COLOR. Our module reads level at load,
-    // so we assert using the dynamic color builders which compute per call.
-    process.env.FORCE_COLOR = '1';
-    delete process.env.NO_COLOR;
-    const basicRed = aurora.hex('#FF0000')('hello');
+    // The color level is fixed per instance (like new Chalk({level})), so dynamic colors
+    // are checked on instances created with an explicit level.
+    const basicRed = createAnsiAuroraLazy({ level: 1 }).hex('#FF0000')('hello');
     runner.assertEqual(basicRed, '\u001B[91mhello\u001B[39m', 'level 1 maps hex to bright red');
 
-    process.env.FORCE_COLOR = '2';
-    const red256 = aurora.ansi256(196)('hello');
+    const red256 = createAnsiAuroraLazy({ level: 2 }).ansi256(196)('hello');
     runner.assertEqual(red256, '\u001B[38;5;196mhello\u001B[39m', 'level 2 uses 256-color SGR');
 
-    process.env.FORCE_COLOR = '3';
-    const trueRed = aurora.hex('#FF0000')('hello');
+    const trueRed = createAnsiAuroraLazy({ level: 3 }).hex('#FF0000')('hello');
     runner.assertEqual(
       trueRed,
       '\u001B[38;2;255;0;0mhello\u001B[39m',
       'level 3 uses truecolor SGR'
     );
-
-    delete process.env.FORCE_COLOR;
   }
 }
 
@@ -919,23 +913,35 @@ class ColorLevelTests {
       NO_COLOR: process.env.NO_COLOR,
     };
 
+    // The environment is read when an instance is created (like chalk); later changes do not
+    // affect existing instances. createAnsiAuroraLazy({}) detects the level from the env.
+
     // NO_COLOR should disable dynamic colors
     process.env.NO_COLOR = '1';
     delete process.env.FORCE_COLOR;
-    const noColorHex = aurora.hex('#FF0000')('x');
-    const noColor256 = aurora.ansi256(196)('x');
-    runner.assertEqual(noColorHex, 'x', 'NO_COLOR disables hex colors');
-    runner.assertEqual(noColor256, 'x', 'NO_COLOR disables 256 colors');
+    const noColor = createAnsiAuroraLazy({});
+    runner.assertEqual(noColor.hex('#FF0000')('x'), 'x', 'NO_COLOR disables hex colors');
+    runner.assertEqual(noColor.ansi256(196)('x'), 'x', 'NO_COLOR disables 256 colors');
 
-    // Toggling FORCE_COLOR should change output style
+    // FORCE_COLOR selects the output style
     delete process.env.NO_COLOR;
     process.env.FORCE_COLOR = '3';
-    const truecolor = aurora.hex('#00ff00')('g');
+    const truecolor = createAnsiAuroraLazy({}).hex('#00ff00')('g');
     runner.assertEqual(truecolor, '\u001b[38;2;0;255;0mg\u001b[39m', 'level 3 truecolor green');
 
     process.env.FORCE_COLOR = '1';
-    const basicGreen = aurora.hex('#00ff00')('g');
+    const basic = createAnsiAuroraLazy({});
+    const basicGreen = basic.hex('#00ff00')('g');
     runner.assertEqual(basicGreen, '\u001b[92mg\u001b[39m', 'level 1 maps to bright green');
+
+    // An existing instance keeps its level when the environment changes afterwards
+    process.env.NO_COLOR = '1';
+    runner.assertEqual(
+      basic.hex('#00ff00')('g'),
+      '\u001b[92mg\u001b[39m',
+      'level is fixed at instance creation'
+    );
+    delete process.env.NO_COLOR;
 
     // Clean up env
     if (restore.FORCE_COLOR === undefined) delete process.env.FORCE_COLOR;

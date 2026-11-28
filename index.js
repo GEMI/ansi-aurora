@@ -1609,24 +1609,14 @@ const DYNAMIC_COLOR_FACTORIES = [
   'ansi',
   'bgAnsi',
 ];
-// These re-read the environment on every call (NO_COLOR / color level), so the env is part of the key
-const ENV_SENSITIVE_FACTORIES = new Set(['hex', 'rgb', 'ansi256']);
 const MAX_CACHED_COLORS = 1024;
 
-// Exactly the env vars detectColorLevel() depends on: COLORTERM/TERM only matter without FORCE_COLOR
-function colorEnvKey() {
-  const force = env.FORCE_COLOR;
-  const key = `|${env.NO_COLOR}|${force}`;
-  return force === undefined ? `${key}|${env.COLORTERM}|${env.TERM}` : key;
-}
-
-// Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color
-// and re-detecting the color level; changing the environment between calls still takes effect.
-function memoizeColorFactory(factory, envSensitive) {
+// Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color.
+// The output depends only on the arguments: the color level is fixed when the instance is created.
+function memoizeColorFactory(factory) {
   const cache = new Map();
   return (a, b, c) => {
-    let key = b === undefined ? `${a}` : `${a},${b},${c}`;
-    if (envSensitive) key += colorEnvKey();
+    const key = b === undefined ? `${a}` : `${a},${b},${c}`;
     let formatter = cache.get(key);
     if (formatter === undefined) {
       formatter = factory(a, b, c);
@@ -1780,23 +1770,15 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
 
     // PICOCOLORS-STYLE Advanced color functions (minimal overhead, direct string generation)
     hex: color => {
-      // Check NO_COLOR environment variable first
-      if (p.env && p.env.NO_COLOR) {
-        return str => str || '';
-      }
-
       // Parse hex color directly
       const hex = color.replace('#', '');
       const r = parseInt(hex.slice(0, 2), 16);
       const g = parseInt(hex.slice(2, 4), 16);
       const b = parseInt(hex.slice(4, 6), 16);
 
-      // Check current color level dynamically (for tests that change env vars)
-      const currentLevel = detectColorLevel();
-
       // Fast level-aware ANSI generation
       let open;
-      if (currentLevel === 1) {
+      if (level === 1) {
         // Map to nearest basic/bright color for level 1
         // Pure red -> bright red, pure green -> bright green, etc.
         if (r === 255 && g === 0 && b === 0)
@@ -1841,21 +1823,13 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
       return str => (str ? open + str + '\x1b[49m' : '');
     },
     rgb: (r, g, b) => {
-      // Check NO_COLOR environment variable first
-      if (p.env && p.env.NO_COLOR) {
-        return str => str || '';
-      }
-
       r = r | 0;
       g = g | 0;
       b = b | 0;
 
-      // Check current color level dynamically (for tests that change env vars)
-      const currentLevel = detectColorLevel();
-
       // Fast level-aware ANSI generation
       let open;
-      if (currentLevel === 1) {
+      if (level === 1) {
         // Map to nearest basic/bright color for level 1
         if (r === 255 && g === 0 && b === 0)
           open = '\x1b[91m'; // bright red
@@ -2129,11 +2103,6 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
       return str => (str ? open + str + '\x1b[49m' : '');
     },
     ansi256: code => {
-      // Check NO_COLOR environment variable first
-      if (p.env && p.env.NO_COLOR) {
-        return str => str || '';
-      }
-
       // Direct 256-color ANSI generation - simple function
       const open = `\x1b[38;5;${code | 0}m`;
       return str => (str ? open + str + '\x1b[39m' : '');
@@ -2159,7 +2128,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
   };
 
   for (const name of DYNAMIC_COLOR_FACTORIES) {
-    instance[name] = memoizeColorFactory(instance[name], ENV_SENSITIVE_FACTORIES.has(name));
+    instance[name] = memoizeColorFactory(instance[name]);
   }
 
   return Object.freeze(instance);
