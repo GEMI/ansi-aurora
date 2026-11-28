@@ -857,8 +857,26 @@ const MAX_CACHED_COLORS = 1024;
 
 const plainFormatter = (open, close) => str => (str ? open + str + close : '');
 
-const trueColor = (isBg, r, g, b) =>
-  plainFormatter(`\x1b[${isBg ? 48 : 38};2;${r};${g};${b}m`, isBg ? BG_RESET : FG_RESET);
+// A truecolor open code is put together from short cached pieces ('\x1b[38;2;255;' + '87;' + '51m')
+// instead of one template literal. A template that reaches 13 characters leaves a rope several
+// levels deep behind, and every string built from the code walks it again when it is written.
+// Two short pieces joined to the head are one level, and a color whose parts were seen before
+// converts no numbers.
+const RGB_HEAD = [[], []];
+const RGB_MID = [];
+const RGB_TAIL = [];
+const trueColor = (isBg, r, g, b) => {
+  const close = isBg ? BG_RESET : FG_RESET;
+  // Anything but three bytes (NaN from a malformed hex color, a value past 255) is written as is
+  if ((r & 255) !== r || (g & 255) !== g || (b & 255) !== b) {
+    return plainFormatter(`\x1b[${isBg ? 48 : 38};2;${r};${g};${b}m`, close);
+  }
+  const heads = RGB_HEAD[isBg ? 1 : 0];
+  const head = heads[r] ?? (heads[r] = `\x1b[${isBg ? 48 : 38};2;${r};`);
+  const mid = RGB_MID[g] ?? (RGB_MID[g] = `${g};`);
+  const tail = RGB_TAIL[b] ?? (RGB_TAIL[b] = `${b}m`);
+  return plainFormatter(head + (mid + tail), close);
+};
 
 // Level 1: map a color to one of the basic colors by its strongest channel. hex() additionally
 // knows the pure secondary colors, white and black by name; rgb() never did.
