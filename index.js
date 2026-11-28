@@ -601,13 +601,9 @@ function createChain(styles) {
   const plainOpen = styles.map(s => s.open).join('');
   // Two styles with one close code: the inner close also closes the outer style, which therefore
   // re-opens before it closes (what nesting the two calls gives)
+  const closesOuterLast = styles.map(s => s.close).reverse();
   const plainClose =
-    count === 2 && !distinct
-      ? styles[0].replace + styles[0].close
-      : styles
-          .map(s => s.close)
-          .reverse()
-          .join('');
+    count === 2 && !distinct ? styles[0].replace + styles[0].close : closesOuterLast.join('');
 
   // For styled text: the codes around the text, and where each style starts looking for its
   // close code. A style applied on its own skips as many characters as its open code is long;
@@ -991,6 +987,42 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
   // Object.fromEntries keeps the instance in V8's fast-property mode (an `obj[name] = value`
   // loop would turn it into a hash table, and every aurora.red lookup into a hash lookup)
   return Object.freeze(Object.fromEntries(entries));
+}
+
+// ---- Buffered output ----
+
+// Formatting a colored line takes a fraction of a microsecond; handing it to the stream takes
+// several (a system call per write). createWriter() collects what is written and hands it over
+// in one piece: when the current run of synchronous code ends, when `size` characters have piled
+// up, on flush() and when the process exits.
+//
+// Everything written through one writer stays in order. Text written to the same stream directly
+// (console.log, stream.write) while lines are still collected comes out before them: call
+// flush() first when mixing the two.
+export function createWriter(stream = p.stdout, options = {}) {
+  const size = options.size ?? 16384;
+  let pending = '';
+  let scheduled = false;
+
+  const flush = () => {
+    scheduled = false;
+    if (pending.length === 0) return;
+    const text = pending;
+    pending = '';
+    stream.write(text);
+  };
+  const write = text => {
+    pending += text;
+    if (pending.length >= size) flush();
+    else if (!scheduled) {
+      scheduled = true;
+      queueMicrotask(flush);
+    }
+  };
+  // process.exit() right after a write would otherwise drop what is still collected
+  if (typeof p.on === 'function') p.on('exit', flush);
+
+  return { write, line: (text = '') => write(`${text}\n`), flush };
 }
 
 // ---- Standalone dynamic color helpers ----

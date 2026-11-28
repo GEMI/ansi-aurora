@@ -18,6 +18,7 @@
     "bench:cold": "node benchmarks/benchmark.js --cold",
     "bench:nocolor": "node benchmarks/benchmark.js --nocolor",
     "bench:import": "node benchmarks/import-time.js",
+    "bench:writer": "node benchmarks/writer.js",
     "banner": "node scripts/generate-aurora-banner.js",
     "banner:gallery": "node scripts/generate-aurora-gallery.js",
     "lint": "eslint \"**/*.js\"",

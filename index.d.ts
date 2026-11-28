@@ -180,6 +180,25 @@ export function compile<A extends unknown[]>(
   arity?: number
 ): (...args: A) => string;
 
+export interface Writer {
+  /** Collects text; it reaches the stream in one piece with everything else written this tick. */
+  write(text: unknown): void;
+  /** `write` plus a line break. */
+  line(text?: unknown): void;
+  /** Hands everything collected so far to the stream now. */
+  flush(): void;
+}
+
+/**
+ * Buffers output for a stream (default: `process.stdout`), so that many lines cost one write
+ * instead of one write each. Collected text is written when the current synchronous code ends,
+ * when `size` characters (default 16384) have piled up, on `flush()` and at process exit.
+ */
+export function createWriter(
+  stream?: { write(chunk: string): unknown },
+  options?: { size?: number }
+): Writer;
+
 // Color format functions
 export function hex(hex: string): ChainableColorFunction;
 export function rgb(red: number, green: number, blue: number): ChainableColorFunction;

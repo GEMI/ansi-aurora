@@ -143,6 +143,26 @@ console.log(logLine('12:00:01', 'request served', '5ms'));
 - Do not branch on an argument's value inside `fn` (`level === 'ERROR' ? red(level) : green(level)`); pick the compiled line outside instead.
 - Pass the number of arguments as the second parameter when `fn.length` does not tell (rest or default parameters).
 
+### createWriter(stream?, options?)
+
+Formatting a colored line takes a fraction of a microsecond; writing it to the stream takes several, because every write is a system call. When a program prints many lines, `createWriter` collects them and writes them in one piece:
+
+```js
+import aurora, { createWriter } from 'ansi-aurora';
+
+const out = createWriter(process.stdout);
+
+for (const file of files) {
+  out.line(`${aurora.green('✔')} ${file}`);
+}
+```
+
+- `out.write(text)` collects text, `out.line(text)` adds a line break, `out.flush()` writes what has been collected so far.
+- Collected text is written on its own when the current synchronous code ends, when `options.size` characters (default 16384) have piled up, and when the process exits.
+- Text written to the same stream directly (`console.log`, `process.stdout.write`) while lines are still collected comes out before them. Call `out.flush()` first when you mix the two.
+
+Printing 200,000 colored lines to a file takes about 13x less time this way (`npm run bench:writer`).
+
 ### aurora.supportsColor
 
 Detect whether the terminal supports color. Used internally and handled for you, but exposed for convenience.

@@ -4,6 +4,7 @@ import aurora, {
   auroraStderr,
   compile,
   createAnsiAuroraLazy,
+  createWriter,
   hex as standaloneHex,
   rgb as standaloneRgb,
 } from '../index.js';
@@ -1070,6 +1071,46 @@ class StandaloneHelperTests {
   }
 }
 
+class WriterTests {
+  static async run(runner) {
+    console.log('\n📝 Testing createWriter():');
+
+    const chunks = [];
+    const out = createWriter({ write: chunk => chunks.push(chunk) }, { size: 20 });
+
+    out.line(aurora.red('a'));
+    out.write('b');
+    runner.assertEqual(chunks.length, 0, 'nothing reaches the stream while text is collected');
+    out.flush();
+    runner.assertEqual(
+      chunks.join('|'),
+      `${aurora.red('a')}\nb`,
+      'flush() writes everything in one piece, in order'
+    );
+    out.flush();
+    runner.assertEqual(chunks.length, 1, 'flush() with nothing collected writes nothing');
+
+    chunks.length = 0;
+    out.write('0123456789');
+    out.write('0123456789');
+    runner.assertEqual(chunks.join('|'), '01234567890123456789', 'writes once `size` is reached');
+
+    chunks.length = 0;
+    out.line('first');
+    out.line();
+    out.line(42);
+    await Promise.resolve();
+    runner.assertEqual(
+      chunks.join('|'),
+      'first\n\n42\n',
+      'collected lines are written when the synchronous code ends'
+    );
+    out.line('next');
+    await Promise.resolve();
+    runner.assertEqual(chunks.join('|'), 'first\n\n42\n|next\n', 'and again for the next batch');
+  }
+}
+
 class CompileTests {
   static run(runner) {
     console.log('\n⚡ Testing compile():');
@@ -1135,7 +1176,7 @@ class CompileTests {
 // MAIN TEST EXECUTION
 // ============================================================================
 
-function runAllTests() {
+async function runAllTests() {
   console.log(TEST_CONFIG.title);
   console.log(TEST_CONFIG.separator);
   console.log('Starting comprehensive test suite...\n');
@@ -1157,6 +1198,7 @@ function runAllTests() {
   StreamInstanceTests.run(runner);
   CompileTests.run(runner);
   StandaloneHelperTests.run(runner);
+  await WriterTests.run(runner);
 
   return runner.printSummary();
 }

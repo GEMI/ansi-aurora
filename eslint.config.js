@@ -14,6 +14,7 @@ export default [
         __filename: 'readonly',
         global: 'readonly',
         performance: 'readonly',
+        queueMicrotask: 'readonly',
       },
     },
     rules: {
