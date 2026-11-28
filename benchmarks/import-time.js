@@ -5,7 +5,8 @@
 // Each run is a fresh process that (1) creates process.stdout/stderr up front so their ~2 ms
 // construction is not charged to whichever library touches them first, (2) times the dynamic
 // import in-process (process start-up noise excluded), (3) times the first 40 color calls.
-// Reported numbers are medians over all runs; libraries run in a new random order each round.
+// Reported numbers are the median and the 95th percentile over all runs; libraries run in a new
+// random order each round.
 import { execFileSync } from 'node:child_process';
 import { COMPETITORS, resolveLib } from './libs.js';
 
@@ -44,15 +45,20 @@ for (let r = 0; r < runs; r++) {
     data[n].firstCallsUs.push(res.firstCallsUs);
   }
 }
-const median = xs => [...xs].sort((a, b) => a - b)[xs.length >> 1];
-console.log(`node ${process.version}, ${runs} fresh processes per library (medians)\n`);
+const sorted = xs => [...xs].sort((a, b) => a - b);
+const median = xs => sorted(xs)[xs.length >> 1];
+const p95 = xs => sorted(xs)[Math.min(xs.length - 1, Math.ceil(xs.length * 0.95) - 1)];
+console.log(`node ${process.version}, ${runs} fresh processes per library\n`);
 console.log(
-  `${'library'.padEnd(24)}${'import (ms)'.padStart(12)}${'first 40 calls (µs)'.padStart(22)}`
+  `${'library'.padEnd(24)}${'import ms: median'.padStart(18)}${'p95'.padStart(8)}` +
+    `${'first 40 calls µs: median'.padStart(28)}${'p95'.padStart(8)}`
 );
 for (const n of libNames) {
   console.log(
     (n.startsWith('dir:') ? `dir:${n.split('/').filter(Boolean).pop()}` : n).padEnd(24) +
-      median(data[n].importMs).toFixed(2).padStart(12) +
-      median(data[n].firstCallsUs).toFixed(1).padStart(22)
+      median(data[n].importMs).toFixed(2).padStart(18) +
+      p95(data[n].importMs).toFixed(2).padStart(8) +
+      median(data[n].firstCallsUs).toFixed(1).padStart(28) +
+      p95(data[n].firstCallsUs).toFixed(1).padStart(8)
   );
 }

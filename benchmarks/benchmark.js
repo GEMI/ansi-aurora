@@ -21,10 +21,15 @@
 //   --rounds=3                       independent rounds (each pair = new process per round)
 //   --quick                          1 round, shorter samples (smoke test, not for decisions)
 //   --literal                        keep literal inputs (lets V8 constant-fold; not realistic)
-//   --consume                        also flatten + UTF-8 encode the result (terminal-write cost)
+//   --sink=store|consume|length      what is done with every result (default store):
+//                                    store keeps the string, consume also flattens + UTF-8 encodes
+//                                    it (terminal-write cost), length only reads .length (lets V8
+//                                    skip building the string: not for decisions)
+//   --consume                        same as --sink=consume
 //   --nocolor                        NO_COLOR=1 for every library (measures the disabled path)
 //   --cold                           run without TurboFan/Maglev (short-lived CLI behaviour)
-//   --stat=min|median                per-process statistic (default min: least affected by load)
+//   --stat=min|median|p95            per-process statistic (default min: least affected by load;
+//                                    p95 = slow tail, measured over 40 shorter batches)
 //   --json=<file>                    write raw per-round results
 //
 // A/B example (working tree vs last commit):  npm run bench:ab
@@ -60,18 +65,24 @@ const scenarios = [...new Set(selectScenarios(args.scenarios))];
 
 const quick = !!args.quick;
 const rounds = Number(args.rounds ?? (quick ? 1 : 3));
+// Interference (other processes, efficiency cores) only ever adds time, so the fastest of the
+// calibrated ~80 ms batches is the most stable estimate on a shared machine. --stat=median also
+// works; --stat=p95 looks at the slow tail and needs more (shorter) batches to mean anything.
+const stat = String(args.stat ?? 'min');
+if (!['min', 'median', 'p95'].includes(stat)) throw new Error('--stat must be min, median or p95');
+const sink = String(args.sink ?? (args.consume ? 'consume' : 'store'));
+if (!['store', 'consume', 'length'].includes(sink)) {
+  throw new Error('--sink must be store, consume or length');
+}
+const tail = stat === 'p95';
 const opts = {
   literal: !!args.literal,
-  consume: !!args.consume,
+  sink,
   nocolor: !!args.nocolor,
   warmMs: Number(args.warm ?? (quick ? 150 : 300)),
-  sampleMs: Number(args.sample ?? (quick ? 40 : 80)),
-  samples: Number(args.samples ?? (quick ? 7 : 12)),
+  sampleMs: Number(args.sample ?? (quick ? 40 : tail ? 25 : 80)),
+  samples: Number(args.samples ?? (quick ? 7 : tail ? 40 : 12)),
 };
-// Interference (other processes, efficiency cores) only ever adds time, so the fastest of the
-// calibrated ~80 ms batches is the most stable estimate on a shared machine. --stat=median also works.
-const stat = String(args.stat ?? 'min');
-if (!['min', 'median'].includes(stat)) throw new Error('--stat must be min or median');
 const nodeFlags = args.cold ? ['--no-opt', '--no-maglev'] : [];
 
 const env = { ...process.env };
@@ -87,7 +98,7 @@ const mode = [
   opts.literal ? 'literal inputs' : 'opaque inputs',
   opts.nocolor ? 'NO_COLOR=1' : 'FORCE_COLOR=3',
   args.cold ? 'cold (no TurboFan/Maglev)' : 'optimizing JIT',
-  opts.consume ? 'consume output' : null,
+  `sink: ${sink}`,
 ]
   .filter(Boolean)
   .join(', ');
@@ -97,7 +108,10 @@ console.log(
 );
 
 const loadBefore = loadavg()[0];
-const results = {}; // scenario -> lib -> [time per round] (index = round, NaN if unsupported)
+const STATS = ['min', 'median', 'p95'];
+// stat -> scenario -> lib -> [time per round] (index = round, NaN if unsupported)
+const allResults = Object.fromEntries(STATS.map(k => [k, {}]));
+const results = allResults[stat];
 const errors = {}; // lib -> scenario -> message
 for (let r = 0; r < rounds; r++) {
   for (const sc of scenarios) {
@@ -110,7 +124,9 @@ for (let r = 0; r < rounds; r++) {
       );
       const res = JSON.parse(out.trim().split('\n').pop());
       if (res.error) (errors[name] ??= {})[sc] = res.error;
-      ((results[sc] ??= {})[name] ??= []).push(res.error ? NaN : res[stat]);
+      for (const k of STATS) {
+        ((allResults[k][sc] ??= {})[name] ??= []).push(res.error ? NaN : res[k]);
+      }
     }
     process.stderr.write(`\rround ${r + 1}/${rounds}  ${sc.padEnd(34)}`);
   }
@@ -188,6 +204,26 @@ for (const n of others) {
   );
 }
 
+// The same processes also yield the other statistics: a real change shows up in all of them,
+// while a difference in only one (usually p95) is more likely interference.
+const otherStats = STATS.filter(k => k !== stat);
+for (const n of others) {
+  const cells = otherStats.map(k => {
+    const ratios = scenarios
+      .filter(sc => !errors[n]?.[sc] && !errors[refName]?.[sc])
+      .map(sc =>
+        median(
+          allResults[k][sc][n]
+            .map((t, r) => t / allResults[k][sc][refName][r])
+            .filter(Number.isFinite)
+        )
+      )
+      .filter(Number.isFinite);
+    return ratios.length ? `${k} ${geomean(ratios).toFixed(3)}` : `${k} n/a`;
+  });
+  console.log(`  ${label(n).padEnd(22)} same run, other statistics: ${cells.join(', ')}`);
+}
+
 const unsupported = Object.entries(errors);
 if (unsupported.length) {
   console.log('\nunsupported:');
@@ -209,5 +245,8 @@ if (Math.max(loadBefore, loadAfter) > cores * 0.5) {
   );
 }
 if (args.json) {
-  writeFileSync(String(args.json), JSON.stringify({ mode, stat, results, errors }, null, 1));
+  writeFileSync(
+    String(args.json),
+    JSON.stringify({ mode, stat, results, allResults, errors }, null, 1)
+  );
 }

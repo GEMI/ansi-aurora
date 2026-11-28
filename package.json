@@ -12,7 +12,7 @@
     "test:equiv": "node tests/equivalence.js",
     "demo": "node tests/demo.js",
     "bench": "node benchmarks/benchmark.js",
-    "bench:ab": "node benchmarks/benchmark.js --libs=aurora,git:HEAD --ref=git:HEAD",
+    "bench:ab": "node benchmarks/benchmark.js --libs=aurora,git:HEAD --ref=git:HEAD --sink=consume --stat=p95",
     "bench:simple": "node benchmarks/benchmark.js --scenarios=tag:simple",
     "bench:chained": "node benchmarks/benchmark.js --scenarios=tag:chaining",
     "bench:cold": "node benchmarks/benchmark.js --cold",

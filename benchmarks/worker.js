@@ -2,7 +2,8 @@
 // Spawned by benchmarks/benchmark.js; not meant to be run by hand.
 //
 // argv: <libJSON> <scenario> <optsJSON>
-//   opts: { literal, consume, nocolor, warmMs, sampleMs, samples }
+//   opts: { literal, sink, nocolor, warmMs, sampleMs, samples }
+//   sink: store (default) | consume | length - what happens to every result, see run() below
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { pickApi } from './libs.js';
@@ -32,12 +33,26 @@ if (!fn) throw new Error(`unknown scenario ${scenario}`);
 const lib = pickApi(await import(spec.url), spec.kind);
 
 const now = () => Number(process.hrtime.bigint());
+// What happens to each result decides what is measured:
+//   store    the string is kept (it escapes), so the library really has to build it. Default.
+//   consume  also flattens + UTF-8 encodes it, like writing to a terminal would. Use for decisions.
+//   length   only reads .length. Kept for comparison, NOT for decisions: V8 can then delete the
+//            string building altogether (a formatter measured 5 ns here and 17 ns with store).
 let sink = 0;
-// --consume also pays for flattening + UTF-8 encoding, like writing to a terminal would
-function run() {
-  if (opts.consume) sink += Buffer.byteLength(String(fn(lib)), 'utf8');
-  else sink += String(fn(lib)).length;
-}
+let slot = 0;
+const kept = new Array(16);
+const run = {
+  store: () => {
+    kept[slot++ & 15] = String(fn(lib));
+  },
+  consume: () => {
+    sink += Buffer.byteLength(String(fn(lib)), 'utf8');
+  },
+  length: () => {
+    sink += String(fn(lib)).length;
+  },
+}[opts.sink ?? 'store'];
+if (!run) throw new Error(`unknown sink ${opts.sink}`);
 
 // Validate before measuring: crashes are "unsupported", and a library that silently returns
 // uncolored text (e.g. because stdout is not a TTY) must not be benchmarked as if it worked.
@@ -74,4 +89,8 @@ for (let s = 0; s < opts.samples; s++) {
   samples.push((now() - t) / batch);
 }
 samples.sort((x, y) => x - y);
-console.log(JSON.stringify({ median: samples[samples.length >> 1], min: samples[0], batch, sink }));
+// p95 = the slow tail of the batches (GC pauses, deopts, interference); min = the quiet-machine cost
+const p95 = samples[Math.min(samples.length - 1, Math.ceil(samples.length * 0.95) - 1)];
+console.log(
+  JSON.stringify({ median: samples[samples.length >> 1], min: samples[0], p95, batch, sink })
+);
