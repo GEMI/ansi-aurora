@@ -679,18 +679,29 @@ const CACHED_CHAIN = { value: undefined, writable: false, enumerable: false, con
 // constant-folds; with real inputs it scanned every nested string twice.)
 // Text shorter than an open code plus the close code cannot contain the close code where it is
 // searched, so short tokens ('INFO', '200', '3ms') skip the search altogether.
-const createFormatter = eager(function createFormatter(open, close, replace) {
-  const openLength = open.length;
-  const minLength = openLength + close.length;
-  return eager(function optimizedFormatter(input) {
-    const str = typeof input === 'string' ? input : String(input);
-    const length = str.length;
-    if (length < minLength) return length === 0 ? '' : open + str + close;
-    const index = str.indexOf(close, openLength);
-    if (index === -1) return open + str + close;
-    return open + replaceClose(str, close, replace, index) + close;
-  });
-});
+//
+// The formatter is written to be SMALL, not only fast. V8 builds a formatter into the code that
+// calls it only while everything built into that caller stays within a fixed amount of bytecode
+// (about 920 bytes); a line with several colors is at that limit quickly, and whichever call no
+// longer fits is made as a real call. 25 bytes more here pushed a chain out of a line with three
+// chains and one color, which made that line 4% slower. Hence:
+// - openLength and minLength are parameters: a `const` of the enclosing function costs a check
+//   ("is it initialized yet?") in the formatter's bytecode every time it is read;
+// - the argument is converted in place, there is one `open + text + close`, and the empty-text
+//   test sits on the short path only.
+const createFormatter = eager(
+  function createFormatter(open, close, replace, openLength, minLength) {
+    return eager(function optimizedFormatter(input) {
+      if (typeof input !== 'string') input = String(input);
+      const length = input.length;
+      if (length >= minLength) {
+        const index = input.indexOf(close, openLength);
+        if (index !== -1) return open + replaceClose(input, close, replace, index) + close;
+      } else if (length === 0) return '';
+      return open + input + close;
+    });
+  }
+);
 
 // The formatters are built when the first instance with colors is created, and shared by all of
 // them. A process whose output has no colors (piped, NO_COLOR, CI logs) never builds them, and
@@ -720,7 +731,14 @@ const colorFormatters = eager(function colorFormatters() {
       configurable: true,
     });
 
-    const formatter = createFormatter(style.open, style.close, style.replace);
+    const openLength = style.open.length;
+    const formatter = createFormatter(
+      style.open,
+      style.close,
+      style.replace,
+      openLength,
+      openLength + style.close.length
+    );
 
     // Ensure consistent hidden class by adding identical properties in same order
     formatter.open = style.open;
