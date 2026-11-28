@@ -1593,6 +1593,95 @@ function NOOP_FORMATTER(input) {
   Object.setPrototypeOf(NOOP_FORMATTER, noopProto);
 }
 
+// ---- Compiled lines ----
+
+// compile(fn) runs fn ONCE with placeholder arguments, cuts the result at the placeholders and
+// returns a function that only joins the pre-built pieces with its arguments: every color call,
+// close-code scan and constant concatenation inside fn is paid at compile time instead of per call.
+//
+// The result is exactly fn's result. Anything the pieces cannot reproduce goes through fn itself:
+// arguments that are empty, contain an escape code or are not plain strings (or numbers, when fn
+// places numbers unchanged). If fn does more than place its arguments (it measures, transforms,
+// repeats work per call), compile() notices while probing and returns fn unchanged. The one thing
+// probing cannot see is a branch on an argument's VALUE (`x === 'ERROR' ? red(x) : green(x)`):
+// keep such decisions outside the compiled function.
+//
+// The placeholders are one-byte control characters on purpose: a placeholder outside Latin-1 would
+// turn every piece cut from the probe output into a two-byte string, and with it every line built
+// from them (twice the memory, and a much slower UTF-8 encode when the line is written).
+const HOLE_MARKS = [i => `\x1ea${i}\x1f`, i => `\x1cbb${i}zz\x1d`, i => 918273645.25 + i];
+
+function probeLine(fn, arity, mark) {
+  const args = [];
+  for (let i = 0; i < arity; i++) args.push(mark(i));
+  let out;
+  try {
+    out = fn(...args);
+  } catch {
+    return null;
+  }
+  if (typeof out !== 'string') return null;
+  const pieces = [];
+  const order = [];
+  let cursor = 0;
+  for (;;) {
+    let at = -1;
+    let arg = -1;
+    for (let i = 0; i < arity; i++) {
+      const found = out.indexOf(`${args[i]}`, cursor);
+      if (found !== -1 && (at === -1 || found < at)) {
+        at = found;
+        arg = i;
+      }
+    }
+    if (at === -1) break;
+    pieces.push(out.slice(cursor, at));
+    order.push(arg);
+    cursor = at + `${args[arg]}`.length;
+  }
+  pieces.push(out.slice(cursor));
+  return { pieces, order };
+}
+
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+const sameLine = (a, b) => b !== null && sameList(a.pieces, b.pieces) && sameList(a.order, b.order);
+
+const isPlainText = x => typeof x === 'string' && x.length !== 0 && x.indexOf('\x1b') === -1;
+const isPlainValue = x =>
+  typeof x === 'string' ? x.length !== 0 && x.indexOf('\x1b') === -1 : typeof x === 'number';
+
+export function compile(fn, arity = fn.length) {
+  if (typeof fn !== 'function') throw new TypeError('compile() expects a function');
+  if (!(arity >= 1 && arity <= 16)) return fn;
+  const line = probeLine(fn, arity, HOLE_MARKS[0]);
+  // Two different placeholder sets must give the same pieces, and every argument must be placed
+  if (line === null || !sameLine(line, probeLine(fn, arity, HOLE_MARKS[1]))) return fn;
+  const { pieces, order } = line;
+  for (let i = 0; i < arity; i++) if (!order.includes(i)) return fn;
+  const ok = sameLine(line, probeLine(fn, arity, HOLE_MARKS[2])) ? isPlainValue : isPlainText;
+
+  // Hand-unrolled for the common shape (each argument placed once, in order): no loop, no array
+  if (order.length === arity && order.every((arg, i) => arg === i)) {
+    const [p0, p1, p2, p3, p4] = pieces;
+    if (arity === 1) return a => (ok(a) ? p0 + a + p1 : fn(a));
+    if (arity === 2) return (a, b) => (ok(a) && ok(b) ? p0 + a + p1 + b + p2 : fn(a, b));
+    if (arity === 3) {
+      return (a, b, c) => (ok(a) && ok(b) && ok(c) ? p0 + a + p1 + b + p2 + c + p3 : fn(a, b, c));
+    }
+    if (arity === 4) {
+      return (a, b, c, d) =>
+        ok(a) && ok(b) && ok(c) && ok(d) ? p0 + a + p1 + b + p2 + c + p3 + d + p4 : fn(a, b, c, d);
+    }
+  }
+  const holes = order.length;
+  return (...args) => {
+    for (let i = 0; i < arity; i++) if (!ok(args[i])) return fn(...args);
+    let out = pieces[0];
+    for (let i = 0; i < holes; i++) out += args[order[i]] + pieces[i + 1];
+    return out;
+  };
+}
+
 const DYNAMIC_COLOR_FACTORIES = [
   'hex',
   'bgHex',
@@ -1748,6 +1837,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
       stripColor,
       replaceClose,
       getSupportsColor,
+      compile,
     };
 
     // The hand-written list above misses some styles (e.g. gray/grey): fill from the enabled set
@@ -2125,6 +2215,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     stripColor,
     replaceClose,
     getSupportsColor,
+    compile,
   };
 
   for (const name of DYNAMIC_COLOR_FACTORIES) {

@@ -147,6 +147,7 @@ export interface Aurora extends ChainableColorFunction {
   stripColor(string: string): string;
   replaceClose(string: string, close: string, index?: number): string;
   getSupportsColor(): SupportsColor;
+  compile: typeof compile;
 }
 
 // Lazy Aurora instance (from createAnsiAuroraLazy)
@@ -163,6 +164,21 @@ export function createAnsiAuroraLazy(options?: AuroraOptions): LazyAurora;
 export function stripColor(string: string): string;
 export function replaceClose(string: string, close: string, index?: number): string;
 export function getSupportsColor(): SupportsColor;
+
+/**
+ * Pre-builds a line: runs `fn` once with placeholder arguments and returns a function that only
+ * joins the pre-built pieces with its arguments. The result is exactly what `fn` returns.
+ *
+ * `fn` must only place its arguments (through colors, templates, concatenation). If it measures or
+ * transforms them, `compile` returns `fn` unchanged. Do not branch on an argument's value inside
+ * `fn`: probing cannot detect that.
+ *
+ * @param arity number of arguments, when `fn.length` does not tell (rest/default parameters)
+ */
+export function compile<A extends unknown[]>(
+  fn: (...args: A) => string,
+  arity?: number
+): (...args: A) => string;
 
 // Color format functions
 export function hex(hex: string): ChainableColorFunction;

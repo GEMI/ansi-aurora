@@ -1,5 +1,5 @@
 // test-suite.js - Explicit test cases for maximum readability
-import aurora, { auroraStdout, auroraStderr, createAnsiAuroraLazy } from '../index.js';
+import aurora, { auroraStdout, auroraStderr, compile, createAnsiAuroraLazy } from '../index.js';
 
 // const eager = createAnsiAurora(true);
 // const aurora = createAnsiAuroraLazy(true);
@@ -1029,6 +1029,67 @@ class StreamInstanceTests {
   }
 }
 
+class CompileTests {
+  static run(runner) {
+    console.log('\n⚡ Testing compile():');
+
+    const c = createAnsiAuroraLazy({ level: 3 });
+    const line = (time, msg, ms) =>
+      `${c.gray(time)} ${c.cyan('INFO')} ${c.green(msg)} ${c.yellow(c.bold(ms))}`;
+    const fast = compile(line);
+
+    runner.assertEqual(fast !== line, true, 'compile() pre-builds a function that places its args');
+    runner.assertEqual(c.compile, compile, 'compile is also available on the instance');
+    runner.assertEqual(
+      fast('12:00:01', 'request served', '5ms'),
+      line('12:00:01', 'request served', '5ms'),
+      'compiled line equals the normal call (plain strings)'
+    );
+    runner.assertEqual(fast('t', 7, 12.5), line('t', 7, 12.5), 'compiled line accepts numbers');
+    runner.assertEqual(fast('', 'm', 'x'), line('', 'm', 'x'), 'empty argument keeps no codes');
+    runner.assertEqual(
+      fast('t', c.red('nested'), 'x'),
+      line('t', c.red('nested'), 'x'),
+      'styled argument still re-opens the outer color'
+    );
+    runner.assertEqual(
+      fast('t', '\x1b[39mraw-close', 'x'),
+      line('t', '\x1b[39mraw-close', 'x'),
+      'argument with a raw close code equals the normal call'
+    );
+    runner.assertEqual(fast('t', null, undefined), line('t', null, undefined), 'null/undefined');
+
+    const swapped = (x, y) => `${c.red(y)}|${c.blue.bold(x)}|${c.bold.dim(y)}`;
+    runner.assertEqual(
+      compile(swapped)('1', '2'),
+      swapped('1', '2'),
+      'arguments may be reordered and repeated'
+    );
+
+    const five = (p, q, r, s, t) => c.red(`${p}-${c.green(q)}-${r}-${s}-${t}`);
+    runner.assertEqual(
+      compile(five)('1', '2', '3', '4', '5'),
+      five('1', '2', '3', '4', '5'),
+      'five arguments (generic path)'
+    );
+
+    const padded = x => c.red(x.padEnd(6));
+    runner.assertEqual(compile(padded), padded, 'a function that transforms its argument is kept');
+    const unused = (x, _y) => c.red(x);
+    runner.assertEqual(compile(unused), unused, 'a function that drops an argument is kept');
+    const derived = x => `${c.red(x)} ${x * 2}`;
+    runner.assertEqual(compile(derived)(4), derived(4), 'derived numbers go through the function');
+    runner.assertEqual(compile(derived)('q'), derived('q'), 'derived: strings stay exact');
+    const rest = (...xs) => c.red(xs.join(' '));
+    runner.assertEqual(compile(rest), rest, 'unknown arity is kept as is');
+    runner.assertEqual(compile(rest, 2)('a', 'b'), rest('a', 'b'), 'explicit arity');
+
+    const off = createAnsiAuroraLazy(false);
+    const offLine = (x, y) => `${off.red(x)} ${off.bold(y)}`;
+    runner.assertEqual(off.compile(offLine)('a', 'b'), 'a b', 'works with colors disabled');
+  }
+}
+
 // ============================================================================
 // MAIN TEST EXECUTION
 // ============================================================================
@@ -1053,6 +1114,7 @@ function runAllTests() {
   AnsiAuroraLazyAPITests.run(runner);
   ColorLevelTests.run(runner);
   StreamInstanceTests.run(runner);
+  CompileTests.run(runner);
 
   return runner.printSummary();
 }

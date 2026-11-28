@@ -123,6 +123,26 @@ const customAurora = createAnsiAuroraLazy({ level: 1 });
 | `2` | 256 color support |
 | `3` | Truecolor support (16 million colors) |
 
+### aurora.compile(fn)
+
+Pre-builds a line you print many times. `compile` runs `fn` once with placeholder arguments and returns a function that only joins the pre-built pieces with its arguments, so the color calls inside `fn` are not repeated on every call. The output is exactly what `fn` returns.
+
+```js
+import aurora from 'ansi-aurora';
+
+const logLine = aurora.compile(
+  (time, message, duration) =>
+    `${aurora.gray(time)} ${aurora.cyan('INFO')} ${aurora.green(message)} ${aurora.yellow.bold(duration)}`
+);
+
+console.log(logLine('12:00:01', 'request served', '5ms'));
+```
+
+- `fn` must only place its arguments (colors, templates, concatenation). If it measures or transforms them (`padEnd`, `toFixed`, ...), `compile` returns `fn` unchanged: format such values before passing them in.
+- Arguments that are empty, already styled or not strings/numbers are handled by `fn` itself, so nesting stays correct.
+- Do not branch on an argument's value inside `fn` (`level === 'ERROR' ? red(level) : green(level)`); pick the compiled line outside instead.
+- Pass the number of arguments as the second parameter when `fn.length` does not tell (rest or default parameters).
+
 ### aurora.supportsColor
 
 Detect whether the terminal supports color. Used internally and handled for you, but exposed for convenience.

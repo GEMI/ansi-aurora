@@ -350,6 +350,21 @@ const dynamicLogLine = a => {
   return `${a.gray(`12:00:${i % 60}`)} ${a.cyan('INFO')} ${a.green(`request #${i} served`)} ${a.yellow(a.bold(`${(i * 7) % 1000}ms`))}`;
 };
 
+// The same line as dynamicLogLine, pre-built with compile() where the library has it (libraries
+// without it, and older versions of ansi-aurora, format the line the normal way).
+// `c` is the same instance as `a`: the harness wraps every `a.x(identifier)` argument in an opaque
+// lookup, which only the uncompiled function would pay on every call. The arguments are already
+// different on every call, so only the literal needs the wrapper.
+let compiledLine;
+const compiledLogLine = a => {
+  const c = a;
+  compiledLine ??= (a.compile ?? (f => f))(
+    (time, msg, ms) => `${c.gray(time)} ${a.cyan('INFO')} ${c.green(msg)} ${c.yellow(c.bold(ms))}`
+  );
+  const i = ++counter;
+  return compiledLine(`12:00:${i % 60}`, `request #${i} served`, `${(i * 7) % 1000}ms`);
+};
+
 export const SCENARIOS = {
   simpleStringReplaceTestNesting,
   simpleStringReplaceTestChaining,
@@ -379,6 +394,7 @@ export const SCENARIOS = {
   hotChain3,
   multiSegmentLine,
   dynamicLogLine,
+  compiledLogLine,
 };
 
 // Tags let you run a subset: --scenarios=tag:chaining
@@ -411,4 +427,5 @@ export const TAGS = {
   hotChain3: ['hot', 'chaining'],
   multiSegmentLine: ['nesting'],
   dynamicLogLine: ['nesting', 'stateful'],
+  compiledLogLine: ['nesting', 'stateful', 'compile'],
 };
