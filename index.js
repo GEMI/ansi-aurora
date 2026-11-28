@@ -665,11 +665,15 @@ const CACHED_CHAIN = { value: undefined, writable: false, enumerable: false, con
 // The close code is searched directly, starting after where an open code would sit: one scan
 // per call. (A separate ESC pre-scan only looked faster with literal inputs that V8
 // constant-folds; with real inputs it scanned every nested string twice.)
+// Text shorter than an open code plus the close code cannot contain the close code where it is
+// searched, so short tokens ('INFO', '200', '3ms') skip the search altogether.
 function createFormatter(open, close, replace) {
   const openLength = open.length;
+  const minLength = openLength + close.length;
   return function optimizedFormatter(input) {
     const str = typeof input === 'string' ? input : String(input);
-    if (str.length === 0) return '';
+    const length = str.length;
+    if (length < minLength) return length === 0 ? '' : open + str + close;
     const index = str.indexOf(close, openLength);
     if (index === -1) return open + str + close;
     return open + replaceClose(str, close, replace, index) + close;
