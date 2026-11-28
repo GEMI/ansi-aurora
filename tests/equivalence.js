@@ -10,6 +10,7 @@
 //    differences in what a terminal would display fail.
 // 4. Disabled mode: the colors-off instance must return exactly the enabled output with every ANSI
 //    code stripped (checked on the working tree alone).
+// 5. The rest of the API surface (all levels, dynamic colors, Instance, standalone helpers).
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
 import { resolveLib, ROOT } from '../benchmarks/libs.js';
@@ -203,11 +204,144 @@ trees.filter(plain).forEach((tree, k) => {
   }
 });
 
+// 5. API surface: everything else a user can reach must behave like the reference too: every
+//    level, every style and its metadata, the dynamic color factories, `new Instance()` and the
+//    standalone helpers (which follow FORCE_COLOR on every call).
+//    Names (exports, instance keys, chainable styles) may only be added, never removed.
+function surface(mod) {
+  const out = new Map();
+  const put = (label, f) => out.set(label, attempt(f));
+  const SAMPLES = ['x', '', 'a\x1b[39mb\x1b[49mc\x1b[22md', 42, null];
+  const each = f => SAMPLES.map(t => attempt(() => f(t))).join(' | ');
+  const label = args => args.map(String).join(',');
+
+  let state = 99;
+  const pick = xs => xs[(state = (state * 1103515245 + 12345) & 0x7fffffff) % xs.length];
+  const triples = (a, b, c, n) => Array.from({ length: n }, () => [pick(a), pick(b), pick(c)]);
+  const BYTES = [0, 1, 51, 87, 127, 128, 200, 255, 256, -20, 12.7, NaN];
+  const HUES = [0, 30, 59.9, 60, 120, 180, 240, 300, 359, 360, 400, -30, 720.5, NaN];
+  const PERCENT = [0, 25, 50, 75, 100, 120, -10];
+  const HEX = [
+    ...['#FF5733', 'ff0000', '#00ff00', '#0000FF', '#ffff00', '#ff00ff', '#00ffff', '#ffffff'],
+    ...['#000000', '#f00', '#12', '', 'zzzzzz', '#804020', '#208040', '#204080', ' #abcdef '],
+    ...[123, undefined],
+  ].map(x => [x]);
+  const CODES = [0, 1, 7, 8, 15, 16, 100, 196, 231, 232, 255, 256, -1, 3.7, NaN, '5'].map(x => [x]);
+  const PURE = [0, 255].flatMap(r => [0, 255].flatMap(g => [0, 255].map(b => [r, g, b])));
+  const RGB = [...PURE, ...triples(BYTES, BYTES, BYTES, 60)];
+  const HUE = triples(HUES, PERCENT, PERCENT, 60);
+  const ARGS = {
+    ...{ hex: HEX, bgHex: HEX, rgb: RGB, bgRgb: RGB, hsl: HUE, bgHsl: HUE, hsv: HUE, bgHsv: HUE },
+    ...{ hwb: HUE, bgHwb: HUE, ansi256: CODES, bgAnsi256: CODES, ansi: CODES, bgAnsi: CODES },
+  };
+  const DYNAMIC = Object.keys(ARGS);
+  const NOT_STYLES = [...DYNAMIC, 'Instance', 'constructor', 'stripColor', 'replaceClose'];
+  NOT_STYLES.push('getSupportsColor', 'compile');
+  const names = o => Object.getOwnPropertyNames(o).sort().join();
+
+  put('names:exports', () => Object.keys(mod).sort().join());
+  put('supportsColor', () => JSON.stringify([mod.supportsColor, mod.getSupportsColor()]));
+  put('stripColor', () => each(mod.stripColor));
+  put(
+    'default instances',
+    () =>
+      JSON.stringify([mod.default === mod.auroraStdout, mod.aurora === mod.auroraStdout]) +
+      JSON.stringify([mod.auroraStdout.level, mod.auroraStderr.level, each(mod.auroraStderr.red)])
+  );
+
+  for (const level of [0, 1, 2, 3]) {
+    const inst = mod.createAnsiAuroraLazy({ level });
+    const L = `level ${level}`;
+    put(`names:${L} keys`, () => Object.keys(inst).sort().join());
+    put(`${L} meta`, () =>
+      JSON.stringify([
+        ...[inst.level, inst.isColorSupported, inst.supportsColor, typeof inst.Instance],
+        ...[inst.constructor === inst.Instance, Object.isFrozen(inst)],
+        inst.replaceClose('a-b-a-b', '-', '+', 1),
+      ])
+    );
+    for (const k of Object.keys(inst)) {
+      const f = inst[k];
+      if (typeof f !== 'function' || NOT_STYLES.includes(k)) continue;
+      const meta = [f.open, f.close, f.replace, f._optimized];
+      if (f._style) meta.push(f._style.open, f._style.close, f._style.replace);
+      put(`${L} ${k}`, () => each(f) + JSON.stringify(meta));
+    }
+    if (level) put(`names:${L} chainable`, () => names(Object.getPrototypeOf(inst.red)));
+    put(`${L} chains`, () =>
+      [inst.red.bold, inst.bold.dim, inst.gray.underline.bgBlue, inst.reset.red.reset.italic]
+        .map(each)
+        .concat(inst.red.bold === inst.red.bold)
+        .join(' || ')
+    );
+    for (const name of DYNAMIC) {
+      for (const args of ARGS[name]) {
+        put(
+          `${L} ${name}(${label(args)})`,
+          () => each(inst[name](...args)) + (inst[name](...args) === inst[name](...args))
+        );
+      }
+    }
+    for (const options of [{ level }, undefined]) {
+      const I = `${L} new Instance(${JSON.stringify(options)})`;
+      put(`names:${I} keys`, () => Object.keys(new inst.Instance(options)).sort().join());
+      put(I, () => {
+        const i = new inst.Instance(options);
+        return [
+          JSON.stringify([i.level, i.isColorSupported, i.supportsColor, Object.isFrozen(i)]),
+          each(i.red),
+          each(i.red.bold),
+          ...DYNAMIC.flatMap(name => ARGS[name].map(args => attempt(() => each(i[name](...args))))),
+        ].join(' || ');
+      });
+    }
+  }
+
+  // FORCE_COLOR=0 is left out: the standalone helpers of older versions never return there
+  for (const force of ['1', '2', '3']) {
+    process.env.FORCE_COLOR = force;
+    for (const name of DYNAMIC) {
+      for (const args of ARGS[name]) {
+        put(`FORCE_COLOR=${force} standalone ${name}(${label(args)})`, () => {
+          const f = mod[name](...args);
+          return [
+            ...[each(f), f('a', 'b', 3), f`t ${1} u ${'v'}`, f.bold('x'), f.underline.red('y')],
+            ...[f.bgBlue('p\x1b[49mq'), JSON.stringify(f._aaStyles), f._aaPerLineReopen],
+            f.rgb(1, 2, 3).bgHex('#0000ff').ansi(3).bgAnsi256(7).hsl(10, 20, 30)('w'),
+            f === mod[name](...args),
+          ].join(' || ');
+        });
+      }
+    }
+    put(`names:FORCE_COLOR=${force} standalone chainable`, () =>
+      names(Object.getPrototypeOf(mod.hex('#123456')))
+    );
+  }
+  process.env.FORCE_COLOR = '3';
+  return out;
+}
+
+const refSurface = surface(refMod);
+const candSurface = surface(candMod);
+let surfaceDiffs = 0;
+for (const [key, expected] of refSurface) {
+  const actual = candSurface.get(key);
+  const same = key.startsWith('names:')
+    ? actual !== undefined && expected.split(',').every(n => actual.split(',').includes(n))
+    : expected === actual;
+  if (same) continue;
+  surfaceDiffs++;
+  failures.push(
+    `API surface: ${key}\n    expected ${JSON.stringify(expected).slice(0, 300)}\n    actual   ${JSON.stringify(actual).slice(0, 300)}`
+  );
+}
+
 console.log(`reference: ${refName}`);
 console.log(
   `enabled:  ${checks} comparisons, ${byteDiffs} byte differences${allowByteDiffs ? ' (allowed if rendering is identical)' : ''}`
 );
 console.log(`disabled: ${disabledFailures} cases differ from the stripped enabled output`);
+console.log(`surface:  ${refSurface.size} API checks, ${surfaceDiffs} differences`);
 if (failures.length) {
   console.log(
     `\nFAILED (${failures.length} shown below, max 10):\n${failures.slice(0, 10).join('\n')}`
