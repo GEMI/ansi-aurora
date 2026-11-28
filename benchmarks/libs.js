@@ -2,6 +2,7 @@
 //
 // Library names accepted everywhere (--libs, --ref):
 //   aurora          the working tree (./index.js)
+//   dist            the published build of the working tree (./dist/index.js, npm run build)
 //   git:<ref>       ansi-aurora at a git ref (e.g. git:HEAD, git:master), extracted to .bench-cache/
 //   dir:<path>      ansi-aurora from another checkout/copy (<path>/index.js)
 //   <npm package>   a competitor from node_modules (picocolors, chalk, ...)
@@ -56,6 +57,11 @@ function extractGitRef(ref) {
 export function resolveLib(name) {
   if (name === 'aurora') {
     return { name, url: pathToFileURL(join(ROOT, 'index.js')).href, kind: 'default' };
+  }
+  if (name === 'dist') {
+    const file = join(ROOT, 'dist', 'index.js');
+    if (!existsSync(file)) throw new Error('dist: no dist/index.js, run "npm run build" first');
+    return { name, url: pathToFileURL(file).href, kind: 'default' };
   }
   if (name.startsWith('git:')) {
     const dir = extractGitRef(name.slice(4));

@@ -22,19 +22,25 @@ const args = Object.fromEntries(
 const libNames = args.libs ? String(args.libs).split(',') : ['aurora', ...COMPETITORS.slice(0, 5)];
 const runs = Number(args.runs ?? 40);
 
-// The working tree is imported from a copy, not from ./index.js: the same file imports about
-// 0.1 ms slower once its path is longer than roughly 80 characters (measured with identical
-// copies in directories of different name lengths), and the paths of extracted refs and of
-// packages in node_modules are that long. The copy sits next to the extracted refs, in a
-// directory whose name is as long as theirs, so that all versions compare like for like.
-function snapshotWorkingTree() {
-  const dir = join(ROOT, '.bench-cache', 'worktree-current');
+// The working tree (and its build in dist/) is imported from a copy, not in place: the same file
+// imports about 0.1 ms slower once its path is longer than roughly 80 characters (measured with
+// identical copies in directories of different name lengths), and the paths of extracted refs and
+// of packages in node_modules are that long. The copies sit next to the extracted refs, in
+// directories whose names are as long as theirs, so that all versions compare like for like.
+const SNAPSHOTS = {
+  aurora: ['worktree-current', 'index.js'],
+  dist: ['dist-min-current', 'dist/index.js'],
+};
+function snapshot(name) {
+  const [dirName, source] = SNAPSHOTS[name];
+  const dir = join(ROOT, '.bench-cache', dirName);
   mkdirSync(dir, { recursive: true });
-  for (const file of ['index.js', 'package.json']) copyFileSync(join(ROOT, file), join(dir, file));
-  return { name: 'aurora', url: pathToFileURL(join(dir, 'index.js')).href, kind: 'default' };
+  copyFileSync(join(ROOT, source), join(dir, 'index.js'));
+  copyFileSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
+  return { name, url: pathToFileURL(join(dir, 'index.js')).href, kind: 'default' };
 }
 const specs = Object.fromEntries(
-  libNames.map(n => [n, n === 'aurora' ? snapshotWorkingTree() : resolveLib(n)])
+  libNames.map(n => [n, SNAPSHOTS[n] ? snapshot(n) : resolveLib(n)])
 );
 
 const script = spec => `

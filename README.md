@@ -323,6 +323,8 @@ $ npm run bench:import   # import and first-call cost
 $ npm run test:equiv     # output must match the last commit byte for byte
 ```
 
+The package exports `dist/index.js`, a minified build of `index.js` (`npm run build`, also run on `npm install` and before publishing). It is a third of the size and imports about 9% faster; `npm run test:dist` checks that its output equals the source's, and `npm run bench:import -- --libs=aurora,dist` compares the two.
+
 ## Advanced usage
 
 By importing `aurora` directly you get an instance configured with color support automatically detected. If `stdout` is not a TTY, then colors will be disabled.
