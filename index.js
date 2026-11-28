@@ -7,73 +7,45 @@
 
 // ---- The style table ----
 
+// What runs while the module is imported is start-up time of every program that uses it, so this
+// section is plain loops over one flat list: no helper functions to compile, nothing built twice.
+
+const FG_RESET = '\x1b[39m';
+const BG_RESET = '\x1b[49m';
 const sgr = code => `\x1b[${code}m`;
-const FG_RESET = sgr(39);
-const BG_RESET = sgr(49);
+
+// name, open code, close code
+const STYLE_CODES = [
+  ...['reset', 0, 0, 'bold', 1, 22, 'dim', 2, 22, 'italic', 3, 23, 'underline', 4, 24],
+  ...['blink', 5, 25, 'reverse', 7, 27, 'inverse', 7, 27, 'hidden', 8, 28, 'strikethrough', 9, 29],
+  ...['gray', 90, 39, 'grey', 90, 39, 'bgGray', 100, 49, 'bgGrey', 100, 49],
+];
+// Every color exists as red / brightRed / redBright / bgRed / bgBrightRed / bgRedBright
+const COLOR_NAMES = ['Black', 'Red', 'Green', 'Yellow', 'Blue', 'Magenta', 'Cyan', 'White'];
+for (let i = 0; i < 8; i++) {
+  const Color = COLOR_NAMES[i];
+  const color = Color.toLowerCase();
+  STYLE_CODES.push(color, 30 + i, 39, `bright${Color}`, 90 + i, 39, `${color}Bright`, 90 + i, 39);
+  STYLE_CODES.push(`bg${Color}`, 40 + i, 49, `bgBright${Color}`, 100 + i, 49);
+  STYLE_CODES.push(`bg${Color}Bright`, 100 + i, 49);
+}
 
 // name -> { open, close, replace }. `replace` is what an outer style writes where an inner style
 // closed it: its own open code, except for bold and dim. Those two share close code 22, so the
 // outer one has to be closed and opened again.
 const STYLES = {};
-function addStyle(name, openCode, closeCode) {
-  const open = sgr(openCode);
-  const close = sgr(closeCode);
-  STYLES[name] = { open, close, replace: openCode === 1 || openCode === 2 ? close + open : open };
+const STYLE_NAMES = [];
+for (let i = 0; i < STYLE_CODES.length; i += 3) {
+  const openCode = STYLE_CODES[i + 1];
+  const open = `\x1b[${openCode}m`;
+  const close = `\x1b[${STYLE_CODES[i + 2]}m`;
+  STYLE_NAMES.push(STYLE_CODES[i]);
+  STYLES[STYLE_CODES[i]] = {
+    open,
+    close,
+    replace: openCode === 1 || openCode === 2 ? close + open : open,
+  };
 }
-
-for (const [name, openCode, closeCode] of [
-  ['reset', 0, 0],
-  ['bold', 1, 22],
-  ['dim', 2, 22],
-  ['italic', 3, 23],
-  ['underline', 4, 24],
-  ['blink', 5, 25],
-  ['reverse', 7, 27],
-  ['inverse', 7, 27],
-  ['hidden', 8, 28],
-  ['strikethrough', 9, 29],
-  ['gray', 90, 39],
-  ['grey', 90, 39],
-  ['bgGray', 100, 49],
-  ['bgGrey', 100, 49],
-]) {
-  addStyle(name, openCode, closeCode);
-}
-
-// Every color exists as red / brightRed / redBright / bgRed / bgBrightRed / bgRedBright
-['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'].forEach((color, i) => {
-  const Color = color[0].toUpperCase() + color.slice(1);
-  addStyle(color, 30 + i, 39);
-  addStyle(`bright${Color}`, 90 + i, 39);
-  addStyle(`${color}Bright`, 90 + i, 39);
-  addStyle(`bg${Color}`, 40 + i, 49);
-  addStyle(`bgBright${Color}`, 100 + i, 49);
-  addStyle(`bg${Color}Bright`, 100 + i, 49);
-});
-
-const STYLE_NAMES = Object.keys(STYLES);
-
-// The 16 basic colors as [open, close, [r, g, b]], for mapping richer colors down to them
-const BASIC_RGB = [
-  [0, 0, 0],
-  [205, 0, 0],
-  [0, 205, 0],
-  [205, 205, 0],
-  [0, 0, 238],
-  [205, 0, 205],
-  [0, 205, 205],
-  [229, 229, 229],
-  [127, 127, 127],
-  [255, 0, 0],
-  [0, 255, 0],
-  [255, 255, 0],
-  [92, 92, 255],
-  [255, 0, 255],
-  [0, 255, 255],
-  [255, 255, 255],
-];
-const BASIC_FG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 30 + i : 82 + i), FG_RESET, rgb]);
-const BASIC_BG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 40 + i : 92 + i), BG_RESET, rgb]);
 
 // ---- Color-space conversions ----
 
@@ -440,21 +412,6 @@ function makeChainFrom(styleKeys, perLineReopen = false) {
   return Object.setPrototypeOf(chainFormatter, CHAIN_PROTO);
 }
 
-for (const key of STYLE_NAMES) {
-  Object.defineProperty(CHAIN_PROTO, key, {
-    enumerable: false,
-    configurable: true, // Must be configurable to allow defineProperty caching
-    get() {
-      const base = this && this._aaStyles ? this._aaStyles : [];
-      const cached = makeChainFrom(base.concat(key), !!(this && this._aaPerLineReopen));
-
-      cacheProperty(this, key, cached);
-
-      return cached;
-    },
-  });
-}
-
 // hex / bgHex / ansi256 / bgAnsi256: one argument, the level is read before the argument is parsed
 function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
   return {
@@ -520,59 +477,92 @@ function createBasicAnsiFunction(name, palette, isBg) {
   };
 }
 
-const hexToMeta = (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level);
-const hexToRgb = color => parseHexColor(color) || [255, 255, 255];
-const toInt = n => n | 0;
-const intsToRgb = (r, g, b) => [r | 0, g | 0, b | 0];
+// Most programs never call a standalone helper, so nothing above is set up until one is called:
+// the chain getters, the color factories and the basic palette.
+let BASIC_FG;
+let BASIC_BG;
+let standaloneReady = false;
 
-Object.defineProperties(CHAIN_PROTO, {
-  ansi: createBasicAnsiFunction('ansi', BASIC_FG, false),
-  bgAnsi: createBasicAnsiFunction('bgAnsi', BASIC_BG, true),
-  hex: createCachedColorFunction('hex', hexToMeta, hexToRgb, false),
-  bgHex: createCachedColorFunction('bgHex', hexToMeta, hexToRgb, true),
-  ansi256: createCachedColorFunction('ansi256', metaFromAnsi256, toInt, false),
-  bgAnsi256: createCachedColorFunction('bgAnsi256', metaFromAnsi256, toInt, true),
-});
+function setUpStandaloneHelpers() {
+  standaloneReady = true;
 
-addDynamicBuilder('rgb', intsToRgb, false);
-addDynamicBuilder('bgRgb', intsToRgb, true);
-addDynamicBuilder('hsl', hslToRgb, false);
-addDynamicBuilder('bgHsl', hslToRgb, true);
-addDynamicBuilder('hsv', hsvToRgb, false);
-addDynamicBuilder('bgHsv', hsvToRgb, true);
-addDynamicBuilder('hwb', hwbToRgb, false);
-addDynamicBuilder('bgHwb', hwbToRgb, true);
+  // The 16 basic colors as [open, close, [r, g, b]], for mapping richer colors down to them
+  const BASIC_RGB = [
+    [0, 0, 0],
+    [205, 0, 0],
+    [0, 205, 0],
+    [205, 205, 0],
+    [0, 0, 238],
+    [205, 0, 205],
+    [0, 205, 205],
+    [229, 229, 229],
+    [127, 127, 127],
+    [255, 0, 0],
+    [0, 255, 0],
+    [255, 255, 0],
+    [92, 92, 255],
+    [255, 0, 255],
+    [0, 255, 255],
+    [255, 255, 255],
+  ];
+  BASIC_FG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 30 + i : 82 + i), FG_RESET, rgb]);
+  BASIC_BG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 40 + i : 92 + i), BG_RESET, rgb]);
+
+  for (const key of STYLE_NAMES) {
+    Object.defineProperty(CHAIN_PROTO, key, {
+      enumerable: false,
+      configurable: true, // Must be configurable to allow defineProperty caching
+      get() {
+        const base = this && this._aaStyles ? this._aaStyles : [];
+        const cached = makeChainFrom(base.concat(key), !!(this && this._aaPerLineReopen));
+
+        cacheProperty(this, key, cached);
+
+        return cached;
+      },
+    });
+  }
+
+  const hexToMeta = (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level);
+  const hexToRgb = color => parseHexColor(color) || [255, 255, 255];
+  const toInt = n => n | 0;
+  const intsToRgb = (r, g, b) => [r | 0, g | 0, b | 0];
+
+  Object.defineProperties(CHAIN_PROTO, {
+    ansi: createBasicAnsiFunction('ansi', BASIC_FG, false),
+    bgAnsi: createBasicAnsiFunction('bgAnsi', BASIC_BG, true),
+    hex: createCachedColorFunction('hex', hexToMeta, hexToRgb, false),
+    bgHex: createCachedColorFunction('bgHex', hexToMeta, hexToRgb, true),
+    ansi256: createCachedColorFunction('ansi256', metaFromAnsi256, toInt, false),
+    bgAnsi256: createCachedColorFunction('bgAnsi256', metaFromAnsi256, toInt, true),
+  });
+
+  addDynamicBuilder('rgb', intsToRgb, false);
+  addDynamicBuilder('bgRgb', intsToRgb, true);
+  addDynamicBuilder('hsl', hslToRgb, false);
+  addDynamicBuilder('bgHsl', hslToRgb, true);
+  addDynamicBuilder('hsv', hsvToRgb, false);
+  addDynamicBuilder('bgHsv', hsvToRgb, true);
+  addDynamicBuilder('hwb', hwbToRgb, false);
+  addDynamicBuilder('bgHwb', hwbToRgb, true);
+}
 
 // ---- Formatters and chains of an instance ----
 
-// Chain getters (`aurora.red.bold`) live on three shared prototypes instead of 80+ accessors
-// defined on every function. Per-function accessors pushed each formatter into V8's slow
-// dictionary mode, making every chain lookup a hash lookup. A resolved chain is still cached as
-// an own (fast) data property on first access.
-const SINGLE_PROTO = Object.create(Function.prototype);
-const CHAIN2_PROTO = Object.create(Function.prototype);
-const CHAINN_PROTO = Object.create(Function.prototype);
+// Chain getters (`aurora.red.bold`) live on one shared prototype instead of 60+ accessors defined
+// on every function. Per-function accessors pushed each formatter into V8's slow dictionary mode,
+// making every chain lookup a hash lookup. A resolved chain is still cached as an own (fast) data
+// property on first access.
+const FORMATTER_PROTO = Object.create(Function.prototype);
 const STYLES_CACHE = new Map();
 
-function defineChainGetters(proto, build) {
-  for (const name of STYLE_NAMES) {
-    Object.defineProperty(proto, name, {
-      get() {
-        const chain = build(this, name);
-        cacheProperty(this, name, chain);
-        return chain;
-      },
-      configurable: true,
-    });
-  }
-}
-
-function setChainState(fn, key, value, proto) {
+function setChainState(fn, key, value) {
   Object.defineProperty(fn, key, { value, enumerable: false });
-  return Object.setPrototypeOf(fn, proto);
+  return Object.setPrototypeOf(fn, FORMATTER_PROTO);
 }
 
-function createNewLazyChain(styles = []) {
+// Three or more styles
+function createNewLazyChain(styles) {
   const openCombined = styles.map(s => s.open).join('');
   const closeCombined = styles
     .map(s => s.close)
@@ -583,7 +573,6 @@ function createNewLazyChain(styles = []) {
     // Ultra-fast string coercion: avoid template literal overhead
     const str = input + '';
     if (str.length === 0) return '';
-    if (styles.length === 0) return str;
 
     // Bitwise ANSI check: ~ operator for micro-optimization
     const hasAnsi = ~str.indexOf('\x1b');
@@ -600,19 +589,8 @@ function createNewLazyChain(styles = []) {
     return result;
   };
 
-  return setChainState(chainFunction, '_styles', styles, CHAINN_PROTO);
+  return setChainState(chainFunction, '_styles', styles);
 }
-
-defineChainGetters(CHAINN_PROTO, (parent, name) => {
-  // Use cache for common combinations
-  const newStyles = [...parent._styles, STYLES[name]];
-  const cacheKey = newStyles.map(s => s.open).join(',');
-  if (newStyles.length <= 3 && STYLES_CACHE.has(cacheKey)) return STYLES_CACHE.get(cacheKey);
-
-  const newChain = createNewLazyChain(newStyles);
-  if (newStyles.length <= 3) STYLES_CACHE.set(cacheKey, newChain);
-  return newChain;
-});
 
 // Optimized chain for exactly 2 styles
 function createChain2(style1, style2) {
@@ -638,22 +616,23 @@ function createChain2(style1, style2) {
     return result;
   };
 
-  return setChainState(chainFunction, '_styles', [style1, style2], CHAIN2_PROTO);
+  return setChainState(chainFunction, '_styles', [style1, style2]);
 }
 
-defineChainGetters(CHAIN2_PROTO, (parent, name) =>
-  createNewLazyChain([...parent._styles, STYLES[name]])
-);
+// `parent.name`: a single formatter (it has _style) becomes a two-style chain, which is shared by
+// the aliases of both styles; a chain (it has _styles) grows by one style.
+function extendChain(parent, name) {
+  const style = STYLES[name];
+  if (parent._style === undefined) return createNewLazyChain([...parent._styles, style]);
 
-defineChainGetters(SINGLE_PROTO, (parent, name) => {
-  const newStyles = [parent._style, STYLES[name]];
-  const cacheKey = newStyles.map(s => s.open).join(',');
-  // Check cache first for common 2-style combinations
-  if (STYLES_CACHE.has(cacheKey)) return STYLES_CACHE.get(cacheKey);
-  const chain = createChain2(newStyles[0], newStyles[1]);
-  STYLES_CACHE.set(cacheKey, chain);
+  const cacheKey = `${parent._style.open},${style.open}`;
+  let chain = STYLES_CACHE.get(cacheKey);
+  if (chain === undefined) {
+    chain = createChain2(parent._style, style);
+    STYLES_CACHE.set(cacheKey, chain);
+  }
   return chain;
-});
+}
 
 // Every single-style formatter comes from this one closure factory (instead of one
 // `new Function` script per style), so all of them share one compiled function: the module loads
@@ -672,11 +651,26 @@ function createFormatter(open, close, replace) {
   };
 }
 
-// The formatters are built once and shared by every instance with colors enabled.
-// Object.fromEntries keeps the object in V8's fast-property mode (a `obj[name] = fn` loop would
-// not), and with it every instance the formatters are spread into.
-const FORMATTERS = Object.fromEntries(
-  STYLE_NAMES.map(name => {
+// The formatters are built when the first instance with colors is created, and shared by all of
+// them. A process whose output has no colors (piped, NO_COLOR, CI logs) never builds them, and
+// one with colors never builds the no-op set below.
+// They are kept as [name, formatter] entries: an instance is built from entries in one step, and
+// building an intermediate object with 60+ properties first would cost about as much again.
+let FORMATTER_ENTRIES;
+function colorFormatters() {
+  if (FORMATTER_ENTRIES !== undefined) return FORMATTER_ENTRIES;
+
+  FORMATTER_ENTRIES = [];
+  for (const name of STYLE_NAMES) {
+    Object.defineProperty(FORMATTER_PROTO, name, {
+      get() {
+        const chain = extendChain(this, name);
+        cacheProperty(this, name, chain);
+        return chain;
+      },
+      configurable: true,
+    });
+
     const style = STYLES[name];
     const formatter = createFormatter(style.open, style.close, style.replace);
 
@@ -685,10 +679,12 @@ const FORMATTERS = Object.fromEntries(
     formatter.close = style.close;
     formatter.replace = style.replace;
     formatter._optimized = true;
+    formatter._style = style;
 
-    return [name, setChainState(formatter, '_style', style, SINGLE_PROTO)];
-  })
-);
+    FORMATTER_ENTRIES.push([name, Object.setPrototypeOf(formatter, FORMATTER_PROTO)]);
+  }
+  return FORMATTER_ENTRIES;
+}
 
 // Colors disabled: every style is this one function. It returns a plain string, exactly the
 // enabled output without ANSI codes (previously a lazy object, which broke .length/.padEnd), and
@@ -696,14 +692,20 @@ const FORMATTERS = Object.fromEntries(
 function NOOP_FORMATTER(input) {
   return `${input}`;
 }
-{
+
+let NOOP_ENTRIES;
+function plainFormatters() {
+  if (NOOP_ENTRIES !== undefined) return NOOP_ENTRIES;
+
   const noopProto = Object.create(Function.prototype);
+  NOOP_ENTRIES = [];
   for (const name of STYLE_NAMES) {
     Object.defineProperty(noopProto, name, { value: NOOP_FORMATTER });
+    NOOP_ENTRIES.push([name, NOOP_FORMATTER]);
   }
   Object.setPrototypeOf(NOOP_FORMATTER, noopProto);
+  return NOOP_ENTRIES;
 }
-const NOOP_FORMATTERS = Object.fromEntries(STYLE_NAMES.map(name => [name, NOOP_FORMATTER]));
 
 // ---- Compiled lines ----
 
@@ -878,15 +880,24 @@ function createDynamicColors(basic) {
   };
 }
 
+// The factories are built when the first of them is called (most programs only use the named
+// styles) and shared by every instance of the same flavour.
+const DYNAMIC_COLORS = [undefined, undefined];
+const dynamicColors = basic => (DYNAMIC_COLORS[basic ? 1 : 0] ??= createDynamicColors(basic));
+
 // Colors disabled: every factory returns a pass-through
 const noColor = () => str => str || '';
-const NOOP_COLORS = Object.fromEntries(DYNAMIC_COLOR_FACTORIES.map(name => [name, noColor]));
 
 // Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color.
 // The output depends only on the arguments: the color level is fixed when the instance is created.
-function memoizeColorFactory(factory) {
-  const cache = new Map();
+function memoizedColor(name, basic) {
+  let factory;
+  let cache;
   return (a, b, c) => {
+    if (factory === undefined) {
+      factory = dynamicColors(basic)[name];
+      cache = new Map();
+    }
     const key = b === undefined ? `${a}` : `${a},${b},${c}`;
     let formatter = cache.get(key);
     if (formatter === undefined) {
@@ -906,7 +917,9 @@ class Instance {
     const level = options.level ?? detectColorLevel();
     const enabled = level > 0;
 
-    Object.assign(this, FORMATTERS, enabled ? createDynamicColors(false) : NOOP_COLORS);
+    for (const [name, formatter] of colorFormatters()) this[name] = formatter;
+    const colors = enabled ? dynamicColors(false) : undefined;
+    for (const name of DYNAMIC_COLOR_FACTORIES) this[name] = enabled ? colors[name] : noColor;
 
     this.level = level;
     this.supportsColor = enabled ? getSupportsColor() : false;
@@ -936,41 +949,44 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
   }
 
   const isEnabled = level > 0;
-  let colors = NOOP_COLORS;
-  if (isEnabled) {
-    colors = createDynamicColors(level === 1);
-    for (const name of DYNAMIC_COLOR_FACTORIES) colors[name] = memoizeColorFactory(colors[name]);
+  const entries = [
+    ['isColorSupported', isEnabled],
+    ['level', level],
+    ['supportsColor', isEnabled ? levelInfo(level) : false],
+    ['Instance', Instance],
+    ['constructor', Instance],
+    ...(isEnabled ? colorFormatters() : plainFormatters()),
+  ];
+  for (const name of DYNAMIC_COLOR_FACTORIES) {
+    entries.push([name, isEnabled ? memoizedColor(name, level === 1) : noColor]);
   }
+  // Utility methods
+  entries.push(['stripColor', stripColor], ['replaceClose', replaceClose]);
+  entries.push(['getSupportsColor', getSupportsColor], ['compile', compile]);
 
-  // Spreading into one literal keeps the instance in V8's fast-property mode
-  return Object.freeze({
-    isColorSupported: isEnabled,
-    level,
-    supportsColor: isEnabled ? levelInfo(level) : false,
-
-    Instance,
-    constructor: Instance,
-
-    ...(isEnabled ? FORMATTERS : NOOP_FORMATTERS),
-    ...colors,
-
-    // Utility methods
-    stripColor,
-    replaceClose,
-    getSupportsColor,
-    compile,
-  });
+  // Object.fromEntries keeps the instance in V8's fast-property mode (an `obj[name] = value`
+  // loop would turn it into a hash table, and every aurora.red lookup into a hash lookup)
+  return Object.freeze(Object.fromEntries(entries));
 }
 
 // ---- Standalone dynamic color helpers ----
 
-const standalone = name =>
-  Object.getOwnPropertyDescriptor(CHAIN_PROTO, name).get.call({ _aaStyles: [] });
+// Each export sets the helpers up when it is first called
+const standalone = name => {
+  let helper;
+  return (...args) => {
+    if (helper === undefined) {
+      if (!standaloneReady) setUpStandaloneHelpers();
+      helper = Object.getOwnPropertyDescriptor(CHAIN_PROTO, name).get.call({ _aaStyles: [] });
+    }
+    return helper(...args);
+  };
+};
 
-export const hex = CHAIN_PROTO.hex.bind({ _aaStyles: [] });
-export const bgHex = CHAIN_PROTO.bgHex.bind({ _aaStyles: [] });
-export const ansi256 = CHAIN_PROTO.ansi256.bind({ _aaStyles: [] });
-export const bgAnsi256 = CHAIN_PROTO.bgAnsi256.bind({ _aaStyles: [] });
+export const hex = standalone('hex');
+export const bgHex = standalone('bgHex');
+export const ansi256 = standalone('ansi256');
+export const bgAnsi256 = standalone('bgAnsi256');
 export const rgb = standalone('rgb');
 export const bgRgb = standalone('bgRgb');
 export const hsl = standalone('hsl');
@@ -984,14 +1000,15 @@ export const bgAnsi = standalone('bgAnsi');
 
 // ---- Default instances ----
 
-// Stream-aware singletons
+// Stream-aware singletons. Instances are frozen and hold no state besides their level, so when
+// both streams support the same level (the usual case) they are one and the same instance.
 export const auroraStdout = createAnsiAuroraLazy({
   stream: p.stdout,
 });
 
-export const auroraStderr = createAnsiAuroraLazy({
-  stream: p.stderr,
-});
+const stderrLevel = p.stderr ? detectColorLevelForStream(p.stderr) : detectColorLevel();
+export const auroraStderr =
+  stderrLevel === auroraStdout.level ? auroraStdout : createAnsiAuroraLazy({ level: stderrLevel });
 
 // Alias for common usage: stdout
 export const aurora = auroraStdout;
