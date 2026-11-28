@@ -3,12 +3,29 @@
   "version": "1.0.0",
   "description": "Ultra-fast ANSI color library for terminal output",
   "main": "index.js",
+  "types": "index.d.ts",
   "type": "module",
+  "sideEffects": false,
   "scripts": {
     "test": "node tests/unit-test.js",
-    "test:all": "node tests/unit-test.js",
+    "test:all": "node tests/unit-test.js && node tests/equivalence.js",
+    "test:equiv": "node tests/equivalence.js",
     "demo": "node tests/demo.js",
-    "bench": "node benchmarks/benchmark.js"
+    "bench": "node benchmarks/benchmark.js",
+    "bench:ab": "node benchmarks/benchmark.js --libs=aurora,git:HEAD --ref=git:HEAD",
+    "bench:simple": "node benchmarks/benchmark.js --scenarios=tag:simple",
+    "bench:chained": "node benchmarks/benchmark.js --scenarios=tag:chaining",
+    "bench:cold": "node benchmarks/benchmark.js --cold",
+    "bench:nocolor": "node benchmarks/benchmark.js --nocolor",
+    "bench:import": "node benchmarks/import-time.js",
+    "banner": "node scripts/generate-aurora-banner.js",
+    "banner:gallery": "node scripts/generate-aurora-gallery.js",
+    "lint": "eslint \"**/*.js\"",
+    "lint:fix": "eslint \"**/*.js\" --fix",
+    "format": "prettier --write \"**/*.js\"",
+    "format:check": "prettier --check \"**/*.js\"",
+    "typecheck": "tsc --noEmit --allowJs index.js",
+    "test:types": "npm run typecheck"
   },
   "keywords": [
     "ansi",
@@ -29,8 +46,13 @@
     "cli-color": "^2.0.4",
     "colorette": "^2.0.20",
     "colors": "^1.4.0",
+    "eslint": "^9.33.0",
     "kleur": "^4.1.5",
     "nanocolors": "^0.2.13",
-    "picocolors": "^1.0.0"
+    "picocolors": "^1.0.0",
+    "prettier": "^3.6.2",
+    "skia-canvas": "^2.0.2",
+    "typescript": "^5.6.2",
+    "yoctocolors": "^2.1.1"
   }
 }
