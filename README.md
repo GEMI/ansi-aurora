@@ -15,7 +15,7 @@
 
 ## Highlights
 
-- **Ultra-fast** - Up to 2x faster than other color libraries
+- **Fast** - The fastest chainable color library: 1.44x faster than chalk, on par with picocolors ([benchmarks](#performance))
 - **Zero dependencies** - Pure JavaScript implementation
 - **ESM ready** - Native ES modules support  
 - **TypeScript friendly** - Full type definitions included
@@ -104,16 +104,16 @@ Multiple arguments will be separated by space.
 
 ### aurora.level
 
-Specifies the level of color support.
+The level of color support of this instance (read-only).
 
-Color support is automatically detected, but you can override it by setting the `level` property. You should however only do this in your own code as it applies globally to all Aurora usages.
+Color support is detected once, when an instance is created. Changing `NO_COLOR` or `FORCE_COLOR` afterwards does not affect existing instances (the same as chalk), including `hex()`, `rgb()` and the other dynamic colors.
 
-If you need to change this in a reusable module, create a new instance:
+To use a different level, create a new instance:
 
 ```js
-import {createAurora} from 'ansi-aurora';
+import { createAnsiAuroraLazy } from 'ansi-aurora';
 
-const customAurora = createAurora({level: 1});
+const customAurora = createAnsiAuroraLazy({ level: 1 });
 ```
 
 | Level | Description |
@@ -199,7 +199,7 @@ Each instance detects color support for its specific stream, ensuring colors are
 
 Aurora supports 256 colors and Truecolor (16 million colors) on supported terminal apps.
 
-Colors are downsampled from 16 million RGB values to an ANSI color format that is supported by the terminal emulator (or by specifying `{level: n}` as a Aurora option). For example, Aurora configured to run at level 1 (basic color support) will downsample an RGB value of #FF0000 (red) to 31 (ANSI escape for red).
+Colors are downsampled from 16 million RGB values to an ANSI color format that is supported by the terminal emulator (or by specifying `{level: n}` as a Aurora option). For example, Aurora configured to run at level 1 (basic color support) will downsample an RGB value of #FF0000 (red) to 91 (ANSI escape for bright red).
 
 Examples:
 
@@ -223,25 +223,40 @@ Background versions of these models are prefixed with `bg`:
 
 ## Performance
 
-Aurora is designed to be ultra-fast. Here are some benchmarks comparing it to other popular color libraries:
+ansi-aurora is the fastest library with a chainable API: **1.44x faster than chalk** across the 26 scenarios both can run. Against the minimal libraries without chaining (picocolors, colorette, yoctocolors) it is on par, within 4% on the scenarios they support, while also running the 16 they can't.
 
+| Library | Chaining (`a.red.bold()`) | Scenarios it can run (of 28) | Time vs ansi-aurora¹ | Import |
+| :--- | :---: | :---: | :---: | :---: |
+| **ansi-aurora** | ✅ | 28 | **1.00** | 2.1 ms |
+| picocolors | ❌ | 12 | 0.98 | 0.8 ms |
+| colorette | ❌ | 12 | 1.02 | 0.7 ms |
+| yoctocolors | ❌ | 13 | 1.04 | 1.0 ms |
+| kleur | ❌² | 12 | 1.26 | 0.4 ms |
+| chalk | ✅ | 26 | 1.44 | 3.4 ms |
+
+¹ Geometric mean of the per-scenario time ratios over the scenarios both libraries can run; lower is faster.
+² kleur chains with calls (`kleur.red().bold()`), not with properties.
+
+Typical costs: `aurora.red(text)` takes 18 ns (picocolors 18 ns, chalk 31 ns), a three-style chain such as `aurora.bold.underline.red(text)` 13 ns (chalk 30 ns).
+
+Measured on Node 24 (Apple M2 Pro) with the benchmark harness in this repository: 28 scenarios (nesting, chaining, real-world log lines, diffs, stress tests), every library in its own fresh process and in random order, inputs the JIT cannot pre-compute, `FORCE_COLOR=3` for every library, output validated, 3 rounds. Import time is the median of 60 fresh processes.
+
+Where the speed comes from:
+
+- **One scan per call** - the close code is searched for directly, and nested styles are restored with a single substring loop
+- **Fast property access** - chained styles are resolved once and cached as plain properties on shared prototypes, so V8 keeps every formatter in fast mode
+- **One compiled function** - all formatters come from one closure factory, and the library is a single module, so it imports and warms up quickly
+- **Cached dynamic colors** - `hex()`, `rgb()` and friends return a cached formatter per color, and the color level is fixed per instance instead of reading `process.env` on every call
+- **Free when disabled** - with colors off, every style is one function that returns the plain string
+
+Run the benchmarks yourself:
+
+```console
+$ npm run bench          # ansi-aurora vs other libraries
+$ npm run bench:ab       # working tree vs the last commit
+$ npm run bench:import   # import and first-call cost
+$ npm run test:equiv     # output must match the last commit byte for byte
 ```
-Simple Test (Package Manager Output)
-ansi-aurora (eager) 3,419,429 ops/sec
-ansi-aurora (lazy)   3,012,023 ops/sec  
-picocolors           2,312,385 ops/sec
-colorette            2,286,242 ops/sec
-chalk                1,875,359 ops/sec
-
-🏆 Winner: ansi-aurora (eager) - 1.82x faster than chalk
-```
-
-Aurora achieves this performance through:
-
-- **Lazy evaluation** - Styles are only applied when the string is used
-- **Optimized ANSI codes** - Pre-computed escape sequences
-- **Minimal overhead** - Efficient string concatenation
-- **Smart caching** - Property access caching for better performance
 
 ## Advanced usage
 
@@ -270,18 +285,18 @@ Aurora works on Windows through the new Windows Terminal, Windows Subsystem for 
 
 ## Origin story
 
-Aurora was created to be the fastest possible ANSI color library while maintaining full compatibility with existing tools. It started as a performance-focused alternative to Chalk, implementing the same API but with significant speed improvements through lazy evaluation and optimized string handling.
+Aurora was created to be the fastest possible ANSI color library while maintaining full compatibility with existing tools. It started as a performance-focused alternative to Chalk, implementing the same API but with significant speed improvements through optimized string handling.
 
 The name "Aurora" represents the beautiful colors that light up terminals, just like the aurora borealis lights up the sky.
 
 ## Comparison
 
-| Library | Speed | Size | Dependencies | ESM | TypeScript |
-|---------|-------|------|--------------|-----|-----------|
-| **ansi-aurora** | ⚡⚡⚡ | 📦 Small | 0 | ✅ | ✅ |
-| chalk | ⚡ | 📦 Medium | 0 | ✅ | ✅ |
-| picocolors | ⚡⚡ | 📦 Tiny | 0 | ✅ | ✅ |
-| colorette | ⚡⚡ | 📦 Tiny | 0 | ✅ | ❌ |
+| Library | Speed | Chaining | Size | Dependencies | ESM | TypeScript |
+|---------|-------|----------|------|--------------|-----|-----------|
+| **ansi-aurora** | ⚡⚡⚡ | ✅ | 📦 Small | 0 | ✅ | ✅ |
+| chalk | ⚡⚡ | ✅ | 📦 Medium | 0 | ✅ | ✅ |
+| picocolors | ⚡⚡⚡ | ❌ | 📦 Tiny | 0 | ✅ | ✅ |
+| colorette | ⚡⚡⚡ | ❌ | 📦 Tiny | 0 | ✅ | ❌ |
 
 ## Related
 
