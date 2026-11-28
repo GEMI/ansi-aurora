@@ -561,74 +561,91 @@ function setChainState(fn, key, value) {
   return Object.setPrototypeOf(fn, FORMATTER_PROTO);
 }
 
-// Three or more styles
-function createNewLazyChain(styles) {
-  const openCombined = styles.map(s => s.open).join('');
-  const closeCombined = styles
-    .map(s => s.close)
+// Text that is already styled, chain without two styles sharing a close code: every style looks
+// for its own close code in the text and re-opens after it, then the text is wrapped ONCE.
+// Applying the styles one after the other (wrap, search the wrapped text, wrap again, ...) gives
+// the same string but copies the text for every style.
+function restyleChain(str, order, starts, open, close) {
+  let body = str;
+  for (let i = 0; i < order.length; i++) {
+    const style = order[i];
+    const at = body.indexOf(style.close, starts[i]);
+    if (at !== -1) body = replaceClose(body, style.close, style.replace, at);
+  }
+  return open + body + close;
+}
+
+// Styles that share a close code (bold.dim, red.blue) affect each other's codes, so they are
+// applied one after the other, each to the result of the previous one.
+function restyleOneByOne(str, order) {
+  let result = str;
+  for (let i = 0; i < order.length; i++) {
+    const style = order[i];
+    result = replaceStyles(result, style.open, style.close, style.replace);
+  }
+  return result;
+}
+
+// One formatter for every chain. Everything that depends only on the styles is worked out here,
+// once; a call with plain text (the usual case) is one ESC scan and one concatenation.
+function createChain(styles) {
+  const count = styles.length;
+  // The order in which the styles wrap text that is already styled, innermost first. Two styles
+  // nest like the chain reads (red.bold = red around bold). Longer chains have always nested the
+  // other way round for styled text; that is kept, so that their output stays the same.
+  const order = count === 2 ? [styles[1], styles[0]] : styles;
+  const distinct = new Set(styles.map(s => s.close)).size === count;
+
+  // The codes are joined, not added up with +: a + chain leaves a rope (a tree of string pieces)
+  // behind, and every string built from it would have to walk that tree again when it is written.
+  const plainOpen = styles.map(s => s.open).join('');
+  // Two styles with one close code: the inner close also closes the outer style, which therefore
+  // re-opens before it closes (what nesting the two calls gives)
+  const plainClose =
+    count === 2 && !distinct
+      ? styles[0].replace + styles[0].close
+      : styles
+          .map(s => s.close)
+          .reverse()
+          .join('');
+
+  // For styled text: the codes around the text, and where each style starts looking for its
+  // close code. A style applied on its own skips as many characters as its open code is long;
+  // inside a chain the open codes of the styles within it count towards that.
+  const styledOpen = order
+    .map(s => s.open)
     .reverse()
     .join('');
+  const styledClose = order.map(s => s.close).join('');
+  let innerOpens = 0;
+  const starts = order.map(style => {
+    const start = Math.max(0, style.open.length - innerOpens);
+    innerOpens += style.open.length;
+    return start;
+  });
 
   const chainFunction = function (input) {
-    // Ultra-fast string coercion: avoid template literal overhead
-    const str = input + '';
+    const str = typeof input === 'string' ? input : String(input);
     if (str.length === 0) return '';
-
-    // Bitwise ANSI check: ~ operator for micro-optimization
-    const hasAnsi = ~str.indexOf('\x1b');
-    if (!hasAnsi) {
-      // Fast path: simple concatenation (like eager)
-      return openCombined + str + closeCombined;
-    }
-
-    let result = str;
-    for (let i = 0; i < styles.length; i++) {
-      const style = styles[i];
-      result = replaceStyles(result, style.open, style.close, style.replace);
-    }
-    return result;
+    if (str.indexOf('\x1b') === -1) return plainOpen + str + plainClose;
+    return distinct
+      ? restyleChain(str, order, starts, styledOpen, styledClose)
+      : restyleOneByOne(str, order);
   };
 
   return setChainState(chainFunction, '_styles', styles);
-}
-
-// Optimized chain for exactly 2 styles
-function createChain2(style1, style2) {
-  const openCombined = style1.open + style2.open;
-  const closeCombined = style2.close + style1.close;
-
-  const chainFunction = function (input) {
-    // Ultra-fast string coercion: avoid template literal overhead
-    const str = typeof input === 'string' ? input : String(input);
-    if (str.length === 0) return '';
-
-    // Bitwise ANSI check: ~ operator for micro-optimization
-    const hasAnsi = ~str.indexOf('\x1b');
-    if (!hasAnsi && style1.close !== style2.close) {
-      // Fast path: no ANSI codes and no style conflicts
-      return openCombined + str + closeCombined;
-    }
-
-    // Nested/conflict path: use formatter for correctness
-    // Apply in reverse order: style2 (innermost), then style1 (outermost)
-    let result = replaceStyles(str, style2.open, style2.close, style2.replace);
-    result = replaceStyles(result, style1.open, style1.close, style1.replace);
-    return result;
-  };
-
-  return setChainState(chainFunction, '_styles', [style1, style2]);
 }
 
 // `parent.name`: a single formatter (it has _style) becomes a two-style chain, which is shared by
 // the aliases of both styles; a chain (it has _styles) grows by one style.
 function extendChain(parent, name) {
   const style = STYLES[name];
-  if (parent._style === undefined) return createNewLazyChain([...parent._styles, style]);
+  if (parent._style === undefined) return createChain([...parent._styles, style]);
 
   const cacheKey = `${parent._style.open},${style.open}`;
   let chain = STYLES_CACHE.get(cacheKey);
   if (chain === undefined) {
-    chain = createChain2(parent._style, style);
+    chain = createChain([parent._style, style]);
     STYLES_CACHE.set(cacheKey, chain);
   }
   return chain;

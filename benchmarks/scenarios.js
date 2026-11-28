@@ -375,6 +375,16 @@ const gradientLine = a => {
   return `${fg('gradient')} ${bg(' cell ')} ${hue('hue')}`;
 };
 
+// Chains around text that is already styled (every style of the chain has to re-open after the
+// inner close codes), plus a chain of two styles that share a close code.
+const chainOverStyledText = a => {
+  const user = 'alice';
+  const path = '/api/v1/items';
+  const request = a.bold.underline(`${a.cyan(user)} requested ${a.green(path)}`);
+  const result = a.dim.italic.bgBlue(`${a.red('500')} after ${a.yellow('31ms')}`);
+  return `${request} ${result} ${a.bold.dim('slow')}`;
+};
+
 export const SCENARIOS = {
   simpleStringReplaceTestNesting,
   simpleStringReplaceTestChaining,
@@ -406,6 +416,7 @@ export const SCENARIOS = {
   dynamicLogLine,
   compiledLogLine,
   gradientLine,
+  chainOverStyledText,
 };
 
 // Tags let you run a subset: --scenarios=tag:chaining
@@ -440,4 +451,5 @@ export const TAGS = {
   dynamicLogLine: ['nesting', 'stateful'],
   compiledLogLine: ['nesting', 'stateful', 'compile'],
   gradientLine: ['color-functions', 'stateful'],
+  chainOverStyledText: ['chaining', 'nesting'],
 };
