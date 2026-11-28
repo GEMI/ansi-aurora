@@ -469,13 +469,15 @@ Object.defineProperty(CHAIN_PROTO, 'bgAnsi', createBasicAnsiFunction('bgAnsi', B
 Object.defineProperties(CHAIN_PROTO, {
   hex: createCachedColorFunction(
     'hex',
-    (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level, BASIC_BG, BASIC_FG, ANSI_CODES),
+    (isBg, rgb, level) =>
+      metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level, BASIC_BG, BASIC_FG, ANSI_CODES),
     color => parseHexColor(color) || [255, 255, 255],
     false
   ),
   bgHex: createCachedColorFunction(
     'bgHex',
-    (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level, BASIC_BG, BASIC_FG, ANSI_CODES),
+    (isBg, rgb, level) =>
+      metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level, BASIC_BG, BASIC_FG, ANSI_CODES),
     color => parseHexColor(color) || [255, 255, 255],
     true
   ),
@@ -1397,6 +1399,49 @@ const PRECOMPILED_LAZY_FORMATTERS = {
   inverse: makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
 };
 
+const DYNAMIC_COLOR_FACTORIES = [
+  'hex',
+  'bgHex',
+  'rgb',
+  'bgRgb',
+  'hsl',
+  'bgHsl',
+  'hsv',
+  'bgHsv',
+  'hwb',
+  'bgHwb',
+  'ansi256',
+  'bgAnsi256',
+  'ansi',
+  'bgAnsi',
+];
+// These re-read the environment on every call (NO_COLOR / color level), so the env is part of the key
+const ENV_SENSITIVE_FACTORIES = new Set(['hex', 'rgb', 'ansi256']);
+const MAX_CACHED_COLORS = 1024;
+
+// Exactly the env vars detectColorLevel() depends on: COLORTERM/TERM only matter without FORCE_COLOR
+function colorEnvKey() {
+  const force = env.FORCE_COLOR;
+  const key = `|${env.NO_COLOR}|${force}`;
+  return force === undefined ? `${key}|${env.COLORTERM}|${env.TERM}` : key;
+}
+
+// Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color
+// and re-detecting the color level; changing the environment between calls still takes effect.
+function memoizeColorFactory(factory, envSensitive) {
+  const cache = new Map();
+  return (a, b, c) => {
+    let key = b === undefined ? `${a}` : `${a},${b},${c}`;
+    if (envSensitive) key += colorEnvKey();
+    let formatter = cache.get(key);
+    if (formatter === undefined) {
+      formatter = factory(a, b, c);
+      if (cache.size < MAX_CACHED_COLORS) cache.set(key, formatter);
+    }
+    return formatter;
+  };
+}
+
 export function createAnsiAuroraLazy(arg = isColorSupported) {
   // Back-compat: accept boolean to force enable/disable, or options object
   const options = typeof arg === 'object' && arg !== null ? arg : {};
@@ -1914,6 +1959,10 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     replaceClose,
     getSupportsColor,
   };
+
+  for (const name of DYNAMIC_COLOR_FACTORIES) {
+    instance[name] = memoizeColorFactory(instance[name], ENV_SENSITIVE_FACTORIES.has(name));
+  }
 
   return Object.freeze(instance);
 }
