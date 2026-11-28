@@ -90,6 +90,31 @@ aurora.bgGreen(aurora.white('May appear as black text'))
 
 The nested approach generates ANSI reset sequences that some terminals (VS Code, certain themes) interpret differently, causing text to appear in the terminal's default color rather than the specified color.
 
+### Prefer chains over nested calls
+
+`aurora.red(aurora.bold(text))` builds the bold string first, then red has to search and wrap it again. `aurora.red.bold(text)` returns the same string from a single call and is about twice as fast.
+
+The package ships an ESLint rule that finds nested calls and rewrites them (`eslint --fix`) wherever the output is guaranteed to stay exactly the same:
+
+```js
+// eslint.config.js
+import auroraPlugin from 'ansi-aurora/eslint-plugin.js';
+
+export default [
+  {
+    plugins: { aurora: auroraPlugin },
+    rules: { 'aurora/prefer-chain': 'warn' },
+  },
+];
+```
+
+```js
+aurora.red(aurora.bold(text));            // -> aurora.red.bold(text)
+aurora.gray(aurora.bold(aurora.dim(x)));  // -> aurora.gray.bold(aurora.dim(x))
+```
+
+The rule knows the instances imported from `ansi-aurora` and those created with `createAnsiAuroraLazy()`; pass other variable names with `{ instances: ['colors'] }`.
+
 ## API
 
 Aurora exposes a straightforward API for terminal string styling.

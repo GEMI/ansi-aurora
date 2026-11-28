@@ -2,7 +2,7 @@
 // Spawned by benchmarks/benchmark.js; not meant to be run by hand.
 //
 // argv: <libJSON> <scenario> <optsJSON>
-//   opts: { literal, sink, nocolor, warmMs, sampleMs, samples }
+//   opts: { literal, sink, nocolor, warmMs, sampleMs, samples, scenarios }
 //   sink: store (default) | consume | length - what happens to every result, see run() below
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
@@ -17,7 +17,8 @@ const opts = JSON.parse(optsJSON);
 // the JIT can no longer pre-compute the library's work at compile time (with literal inputs,
 // `a.red('test')` measures ~3 ns instead of the real ~20 ns).
 async function loadScenarios(literal) {
-  const url = new URL('./scenarios.js', import.meta.url);
+  // opts.scenarios: another scenario file with the same exports (e.g. a rewritten copy)
+  const url = new URL(opts.scenarios ?? './scenarios.js', import.meta.url);
   if (literal) return import(url.href);
   const src = readFileSync(url, 'utf8').replace(
     /(\ba\.[\w.]+\()('(?:[^'\\\n]|\\.)*'|[A-Za-z_$][\w$]*)\)/g,
