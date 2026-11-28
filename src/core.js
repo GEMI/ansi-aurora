@@ -616,10 +616,6 @@ function isLazyString(value) {
   return !!(value && value[LAZY_TOKEN]);
 }
 
-function asLazyNode(input) {
-  return isLazyString(input) ? input._root : createLazyNode('text', `${input}`);
-}
-
 const makeStyle = (open, close) => {
   // Categorize styles by their reset type for proper nesting restoration
   let groupKey;
@@ -1399,6 +1395,20 @@ const PRECOMPILED_LAZY_FORMATTERS = {
   inverse: makeLazyFormatter(ANSI_CODES.REVERSE_OPEN, ANSI_CODES.REVERSE_CLOSE),
 };
 
+// Colors disabled: every style is this one function. It returns a plain string, exactly the
+// enabled output without ANSI codes (previously a lazy object, which broke .length/.padEnd), and
+// every chained style resolves back to it, so aurora.red.bold(x) is a single call.
+function NOOP_FORMATTER(input) {
+  return `${input}`;
+}
+{
+  const noopProto = Object.create(Function.prototype);
+  for (const name of new Set([...Object.keys(PRECOMPILED_LAZY_FORMATTERS), ...STYLE_NAMES])) {
+    Object.defineProperty(noopProto, name, { value: NOOP_FORMATTER });
+  }
+  Object.setPrototypeOf(NOOP_FORMATTER, noopProto);
+}
+
 const DYNAMIC_COLOR_FACTORIES = [
   'hex',
   'bgHex',
@@ -1469,7 +1479,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
     : false;
 
   if (!isEnabled) {
-    const noopLazy = input => createLazyString(asLazyNode(input));
+    const noopLazy = NOOP_FORMATTER;
 
     const noopInstance = {
       isColorSupported: isEnabled,
@@ -1566,6 +1576,10 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
       getSupportsColor,
     };
 
+    // The hand-written list above misses some styles (e.g. gray/grey): fill from the enabled set
+    for (const name of Object.keys(PRECOMPILED_LAZY_FORMATTERS)) {
+      if (!(name in noopInstance)) noopInstance[name] = NOOP_FORMATTER;
+    }
     return Object.freeze(noopInstance);
   }
 
