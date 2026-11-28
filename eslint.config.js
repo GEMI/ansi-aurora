@@ -1,7 +1,7 @@
 import js from '@eslint/js';
 
 export default [
-  { ignores: ['.bench-cache/**'] },
+  { ignores: ['.bench-cache/**', 'dist/**'] },
   js.configs.recommended,
   {
     languageOptions: {
