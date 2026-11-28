@@ -971,23 +971,28 @@ defineChainGetters(SINGLE_PROTO, (parent, name) => {
   return chain;
 });
 
+// Every single-style formatter comes from this one closure factory (instead of one
+// `new Function` script per style), so all of them share one compiled function: the module loads
+// faster and the formatters warm up together.
+// The close code is searched directly, starting after where an open code would sit: one scan
+// per call. (A separate ESC pre-scan only looked faster with literal inputs that V8
+// constant-folds; with real inputs it scanned every nested string twice.)
+function createFormatter(open, close, replace) {
+  const openLength = open.length;
+  return function optimizedFormatter(input) {
+    const str = typeof input === 'string' ? input : String(input);
+    if (str.length === 0) return '';
+    const index = str.indexOf(close, openLength);
+    if (index === -1) return open + str + close;
+    return open + replaceClose(str, close, replace, index) + close;
+  };
+}
+
 function makeLazyFormatter(open, close) {
   const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
   const replace = styleName ? LAZY_COLORS[styleName].replace : open;
 
-  // Search for this style's close code directly, starting after where an open code would sit.
-  // One scan per call: a separate ESC pre-scan only looked faster with literal inputs that V8
-  // constant-folds; with real inputs it scanned every nested string twice.
-  const optimizedFormatterString = `
-    return function optimizedFormatter(input) {
-      const str = (typeof input === 'string') ? input : String(input);
-      if (str.length === 0) return '';
-      const index = str.indexOf('${close}', ${open.length});
-      if (index === -1) return '${open}' + str + '${close}';
-      return '${open}' + replaceClose(str, '${close}', '${replace}', index) + '${close}';
-    }
-  `;
-  const fastFormatter = new Function('replaceClose', optimizedFormatterString)(replaceClose);
+  const fastFormatter = createFormatter(open, close, replace);
 
   // Ensure consistent hidden class by adding identical properties in same order
   fastFormatter.open = open;
