@@ -392,7 +392,9 @@ function makeChainFrom(styleKeys, perLineReopen = false) {
     .reverse()
     .map(m => m.close)
     .join('');
-  const replacers = metas.map(m => [m.close, m.replace || m.open]);
+  // Colors disabled: such a style has no codes at all, and searching for an empty close code
+  // would never end
+  const replacers = metas.filter(m => m.close).map(m => [m.close, m.replace || m.open]);
 
   function chainFormatter(input) {
     // Handle tagged template literals (chalk-style)

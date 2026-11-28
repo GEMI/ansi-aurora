@@ -1,5 +1,12 @@
 // test-suite.js - Explicit test cases for maximum readability
-import aurora, { auroraStdout, auroraStderr, compile, createAnsiAuroraLazy } from '../index.js';
+import aurora, {
+  auroraStdout,
+  auroraStderr,
+  compile,
+  createAnsiAuroraLazy,
+  hex as standaloneHex,
+  rgb as standaloneRgb,
+} from '../index.js';
 
 // const eager = createAnsiAurora(true);
 // const aurora = createAnsiAuroraLazy(true);
@@ -1029,6 +1036,40 @@ class StreamInstanceTests {
   }
 }
 
+class StandaloneHelperTests {
+  static run(runner) {
+    console.log('\n🎯 Testing standalone color helpers:');
+
+    const restore = { FORCE_COLOR: process.env.FORCE_COLOR, NO_COLOR: process.env.NO_COLOR };
+    delete process.env.NO_COLOR;
+    process.env.FORCE_COLOR = '3';
+    runner.assertEqual(
+      standaloneHex('#ff0000').bold('x'),
+      '\u001b[38;2;255;0;0m\u001b[1mx\u001b[22m\u001b[39m',
+      'hex() export is chainable'
+    );
+    runner.assertEqual(
+      standaloneRgb(0, 0, 255)('a', 'b'),
+      '\u001b[38;2;0;0;255ma b\u001b[39m',
+      'rgb() export joins arguments'
+    );
+
+    // The standalone helpers follow the environment on every call
+    process.env.NO_COLOR = '1';
+    runner.assertEqual(standaloneHex('#ff0000')('x'), 'x', 'hex() export with NO_COLOR is plain');
+    runner.assertEqual(
+      standaloneRgb(1, 2, 3).bold('x'),
+      '\u001b[1mx\u001b[22m',
+      'rgb() export with NO_COLOR keeps chained styles'
+    );
+
+    for (const key of ['FORCE_COLOR', 'NO_COLOR']) {
+      if (restore[key] === undefined) delete process.env[key];
+      else process.env[key] = restore[key];
+    }
+  }
+}
+
 class CompileTests {
   static run(runner) {
     console.log('\n⚡ Testing compile():');
@@ -1115,6 +1156,7 @@ function runAllTests() {
   ColorLevelTests.run(runner);
   StreamInstanceTests.run(runner);
   CompileTests.run(runner);
+  StandaloneHelperTests.run(runner);
 
   return runner.printSummary();
 }
