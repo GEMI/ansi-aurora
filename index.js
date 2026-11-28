@@ -1086,15 +1086,43 @@ export function createWriter(stream = p.stdout, options = {}) {
 
 // ---- Standalone dynamic color helpers ----
 
-// Each export sets the helpers up when it is first called
+// Each export sets the helpers up when it is first called.
+//
+// A repeated call returns the formatter it returned before, found by the arguments as they were
+// passed: parsing the color, building its codes and building the string key of the shared cache
+// (most of a call) only happen for a color that is new. The color level is still read on every
+// call, and the formatters are kept per level, so a helper keeps following the environment.
+// ansi() and bgAnsi() are the same at every level and never read it.
 const standalone = eager(function standalone(name) {
+  const leveled = name !== 'ansi' && name !== 'bgAnsi';
   let helper;
-  return (...args) => {
+  // What the helper is called on: an empty chain. The level read for a call is handed over in
+  // `_aaLevel`, so that the helper does not read the environment a second time.
+  const root = { _aaStyles: [], _aaLevel: 0 };
+  // [level * 2]: one string or number, [level * 2 + 1]: three small integers (see memoizedColor)
+  const caches = [];
+  return (a, b, c) => {
     if (helper === undefined) {
       if (!standaloneReady) setUpStandaloneHelpers();
-      helper = Object.getOwnPropertyDescriptor(CHAIN_PROTO, name).get.call({ _aaStyles: [] });
+      helper = Object.getOwnPropertyDescriptor(CHAIN_PROTO, name).get.call(root);
     }
-    return helper(...args);
+    const level = leveled ? detectColorLevel() : 0;
+    root._aaLevel = level;
+    let key;
+    let slot = level * 2;
+    if (b === undefined && c === undefined && (typeof a === 'string' || typeof a === 'number')) {
+      key = a;
+    } else if ((a & 1023) === a && (b & 1023) === b && (c & 1023) === c) {
+      key = (a << 20) | (b << 10) | c;
+      slot++;
+    } else return helper(a, b, c);
+    const cache = (caches[slot] ??= new Map());
+    let formatter = cache.get(key);
+    if (formatter === undefined) {
+      formatter = helper(a, b, c);
+      if (cache.size < MAX_CACHED_COLORS) cache.set(key, formatter);
+    }
+    return formatter;
   };
 });
 
