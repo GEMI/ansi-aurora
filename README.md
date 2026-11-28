@@ -15,7 +15,7 @@
 
 ## Highlights
 
-- **Fast** - The fastest chainable color library: 1.44x faster than chalk, on par with picocolors ([benchmarks](#performance))
+- **Fast** - The fastest chainable color library: 1.46x faster than chalk, on par with picocolors ([benchmarks](#performance))
 - **Zero dependencies** - Pure JavaScript implementation
 - **ESM ready** - Native ES modules support  
 - **TypeScript friendly** - Full type definitions included
@@ -288,30 +288,38 @@ Background versions of these models are prefixed with `bg`:
 
 ## Performance
 
-ansi-aurora is the fastest library with a chainable API: **1.44x faster than chalk** across the 26 scenarios both can run. Against the minimal libraries without chaining (picocolors, colorette, yoctocolors) it is on par, within 4% on the scenarios they support, while also running the 16 they can't.
+ansi-aurora is the fastest library with a chainable API: **1.46x faster than chalk** across the 27 scenarios both can run. Against the minimal libraries without chaining (picocolors, colorette, yoctocolors) it is on par, within 4% on the scenarios they support, while also running the 17 they can't.
 
-| Library | Chaining (`a.red.bold()`) | Scenarios it can run (of 28) | Time vs ansi-aurora¹ | Import |
+| Library | Chaining (`a.red.bold()`) | Scenarios it can run (of 30) | Time vs ansi-aurora¹ | Import |
 | :--- | :---: | :---: | :---: | :---: |
-| **ansi-aurora** | ✅ | 28 | **1.00** | 2.1 ms |
-| picocolors | ❌ | 12 | 0.98 | 0.8 ms |
+| **ansi-aurora** | ✅ | 30 | **1.00** | 1.2 ms |
+| picocolors | ❌ | 12 | 0.97 | 0.8 ms |
 | colorette | ❌ | 12 | 1.02 | 0.7 ms |
 | yoctocolors | ❌ | 13 | 1.04 | 1.0 ms |
-| kleur | ❌² | 12 | 1.26 | 0.4 ms |
-| chalk | ✅ | 26 | 1.44 | 3.4 ms |
+| kleur | ❌² | 12 | 1.28 | 0.4 ms |
+| chalk | ✅ | 27 | 1.46 | 3.5 ms |
 
 ¹ Geometric mean of the per-scenario time ratios over the scenarios both libraries can run; lower is faster.
 ² kleur chains with calls (`kleur.red().bold()`), not with properties.
 
-Typical costs: `aurora.red(text)` takes 18 ns (picocolors 18 ns, chalk 31 ns), a three-style chain such as `aurora.bold.underline.red(text)` 13 ns (chalk 30 ns).
+Typical costs: `aurora.red(text)` takes 24 ns (picocolors 25 ns, chalk 36 ns), a three-style chain such as `aurora.bold.underline.red(text)` 18 ns (chalk 35 ns).
 
-Measured on Node 24 (Apple M2 Pro) with the benchmark harness in this repository: 28 scenarios (nesting, chaining, real-world log lines, diffs, stress tests), every library in its own fresh process and in random order, inputs the JIT cannot pre-compute, `FORCE_COLOR=3` for every library, output validated, 3 rounds. Import time is the median of 60 fresh processes.
+On top of that, for the places where a program spends its time:
+
+- [`aurora.compile(fn)`](#auroracompilefn) pre-builds a line that is printed many times: the same log line takes 1.45x less time (it is the 31st scenario of the benchmark, left out of the table because only ansi-aurora has it).
+- [`createWriter()`](#createwriterstream-options) writes many lines in one piece: printing 200,000 colored lines to a file takes 13x less time.
+- The [`prefer-chain` ESLint rule](#prefer-chains-over-nested-calls) rewrites nested calls into chains where the output stays identical: 1.35x less time on the nesting scenarios of the benchmark.
+
+Measured on Node 24 (Apple M2 Pro) with the benchmark harness in this repository: 31 scenarios (nesting, chaining, real-world log lines, diffs, stress tests), every library in its own fresh process and in random order, inputs the JIT cannot pre-compute, every result kept so that the string really has to be built, `FORCE_COLOR=3` for every library, output validated, 3 rounds. Import time is the median of 100 fresh processes.
 
 Where the speed comes from:
 
 - **One scan per call** - the close code is searched for directly, and nested styles are restored with a single substring loop
-- **Fast property access** - chained styles are resolved once and cached as plain properties on shared prototypes, so V8 keeps every formatter in fast mode
+- **Chains are one call** - a chain's codes are put together once; text that is already styled is searched by every style of the chain but wrapped only once
+- **Fast property access** - chained styles are resolved once and cached as plain properties, so V8 keeps every formatter in fast mode
 - **One compiled function** - all formatters come from one closure factory, and the library is a single module, so it imports and warms up quickly
-- **Cached dynamic colors** - `hex()`, `rgb()` and friends return a cached formatter per color, and the color level is fixed per instance instead of reading `process.env` on every call
+- **Little work at import** - every style comes from one table, and what a program may never use (the no-color set, dynamic colors, the standalone helpers, the plan for styled text in chains) is built on first use
+- **Cached dynamic colors** - `hex()`, `rgb()` and friends return a cached formatter per color (an integer key for `rgb`/`hsl`), and the color level is fixed per instance instead of reading `process.env` on every call
 - **Free when disabled** - with colors off, every style is one function that returns the plain string
 
 Run the benchmarks yourself:
@@ -319,7 +327,8 @@ Run the benchmarks yourself:
 ```console
 $ npm run bench          # ansi-aurora vs other libraries
 $ npm run bench:ab       # working tree vs the last commit
-$ npm run bench:import   # import and first-call cost
+$ npm run bench:import   # import, first-call and first-chain cost
+$ npm run bench:writer   # printing lines one by one vs createWriter()
 $ npm run test:equiv     # output must match the last commit byte for byte
 ```
 
