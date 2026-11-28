@@ -1,0 +1,72 @@
+// Library registry for the benchmark harness.
+//
+// Library names accepted everywhere (--libs, --ref):
+//   aurora          the working tree (./index.js)
+//   git:<ref>       ansi-aurora at a git ref (e.g. git:HEAD, git:master), extracted to a temp dir
+//   dir:<path>      ansi-aurora from another checkout/copy (<path>/index.js)
+//   <npm package>   a competitor from node_modules (picocolors, chalk, ...)
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+export const COMPETITORS = [
+  'picocolors',
+  'yoctocolors',
+  'colorette',
+  'nanocolors',
+  'chalk',
+  'kleur',
+  'ansi-colors',
+  'colors',
+  'cli-color',
+];
+
+// Packages whose API is the module namespace rather than the default export
+const NAMESPACE_EXPORTS = new Set(['colorette', 'nanocolors']);
+
+function extractGitRef(ref) {
+  const sha = execFileSync('git', ['rev-parse', '--verify', `${ref}^{commit}`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  }).trim();
+  const dir = join(tmpdir(), `ansi-aurora-ref-${sha.slice(0, 12)}`);
+  if (!existsSync(join(dir, 'index.js'))) {
+    mkdirSync(dir, { recursive: true });
+    // package.json is needed so the extracted .js files are treated as ES modules
+    const tar = execFileSync('git', ['archive', sha, 'index.js', 'package.json', 'src'], {
+      cwd: ROOT,
+    });
+    execFileSync('tar', ['-x', '-C', dir], { input: tar });
+  }
+  return dir;
+}
+
+/** Resolve a library name to { name, url, kind } that a worker process can import. */
+export function resolveLib(name) {
+  if (name === 'aurora') {
+    return { name, url: pathToFileURL(join(ROOT, 'index.js')).href, kind: 'default' };
+  }
+  if (name.startsWith('git:')) {
+    const dir = extractGitRef(name.slice(4));
+    return { name, url: pathToFileURL(join(dir, 'index.js')).href, kind: 'default' };
+  }
+  if (name.startsWith('dir:')) {
+    const dir = resolve(name.slice(4));
+    if (!existsSync(join(dir, 'index.js'))) throw new Error(`${name}: no index.js in ${dir}`);
+    return { name, url: pathToFileURL(join(dir, 'index.js')).href, kind: 'default' };
+  }
+  return {
+    name,
+    url: import.meta.resolve(name),
+    kind: NAMESPACE_EXPORTS.has(name) ? 'namespace' : 'default',
+  };
+}
+
+/** Load the color API object from an imported module. */
+export function pickApi(mod, kind) {
+  return kind === 'namespace' ? mod : mod.default;
+}

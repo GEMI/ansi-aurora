@@ -1,740 +1,213 @@
-import { createAnsiAuroraLazy } from '../index.js';
-import aurora from '../index.js';
-import bench from 'benchmark';
-import chalk from 'chalk';
-import kleur from 'kleur';
-import colors from 'colors';
-import picocolors from 'picocolors';
-import ansicolors from 'ansi-colors';
-import clicolor from 'cli-color';
-import * as colorette from 'colorette';
-import * as nanocolors from 'nanocolors';
-import yoctocolors from 'yoctocolors';
+// Bias-free benchmark driver.
+//
+// Why not one Benchmark.js suite per scenario (the old approach)?
+//  1. Order bias: one scenario function shared by every library in one process means the first
+//     library gets monomorphic, inlined call sites and the rest inherit polymorphic ones.
+//     Measured: aurora first 625k vs picocolors 440k ops/s; aurora last 345k vs 638k.
+//  2. Constant folding: literal inputs let V8 pre-compute the library's work.
+//  3. Silent no-ops: without a TTY most libraries disable colors; crashes were shown as 0 ops/sec.
+//
+// So: every (library, scenario) pair runs in its own fresh process (worker.js), libraries run in
+// a new random order each round, inputs are opaque, FORCE_COLOR=3 is set for everyone, output is
+// validated, and each library is compared with the reference as a PAIRED ratio per round (both
+// measured back to back), reported as the median over rounds plus per-round geomeans.
+//
+// Usage:
+//   node benchmarks/benchmark.js [options]
+//   --libs=aurora,picocolors,chalk   libraries (aurora | git:<ref> | dir:<path> | npm package)
+//                                    default: aurora + all competitors
+//   --ref=<lib>                      ratios are relative to this lib (default: first in --libs)
+//   --scenarios=all|a,b|tag:<tag>    default: all (tags: nesting, chaining, stress, simple, hot, ...)
+//   --rounds=3                       independent rounds (each pair = new process per round)
+//   --quick                          1 round, shorter samples (smoke test, not for decisions)
+//   --literal                        keep literal inputs (lets V8 constant-fold; not realistic)
+//   --consume                        also flatten + UTF-8 encode the result (terminal-write cost)
+//   --nocolor                        NO_COLOR=1 for every library (measures the disabled path)
+//   --cold                           run without TurboFan/Maglev (short-lived CLI behaviour)
+//   --stat=min|median                per-process statistic (default min: least affected by load)
+//   --json=<file>                    write raw per-round results
+//
+// A/B example (working tree vs last commit):  npm run bench:ab
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
+import { fileURLToPath, URL } from 'node:url';
+import { COMPETITORS, resolveLib } from './libs.js';
+import { SCENARIOS, TAGS } from './scenarios.js';
 
-const eager = aurora;
-const lazy = createAnsiAuroraLazy(true);
+const args = Object.fromEntries(
+  process.argv.slice(2).map(arg => {
+    const [key, ...rest] = arg.replace(/^--/, '').split('=');
+    return [key, rest.length ? rest.join('=') : true];
+  })
+);
 
+const libNames = args.libs ? String(args.libs).split(',') : ['aurora', ...COMPETITORS];
+const refName = args.ref ? String(args.ref) : libNames[0];
+if (!libNames.includes(refName)) libNames.unshift(refName);
 
-const simpleStringReplaceTestNesting = a => {
-  const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} `;
+function selectScenarios(sel) {
+  if (!sel || sel === 'all') return Object.keys(SCENARIOS);
+  return String(sel)
+    .split(',')
+    .flatMap(s => {
+      if (s.startsWith('tag:')) return Object.keys(TAGS).filter(k => TAGS[k].includes(s.slice(4)));
+      if (!SCENARIOS[s]) throw new Error(`unknown scenario: ${s}`);
+      return [s];
+    });
+}
+const scenarios = [...new Set(selectScenarios(args.scenarios))];
+
+const quick = !!args.quick;
+const rounds = Number(args.rounds ?? (quick ? 1 : 3));
+const opts = {
+  literal: !!args.literal,
+  consume: !!args.consume,
+  nocolor: !!args.nocolor,
+  warmMs: Number(args.warm ?? (quick ? 150 : 300)),
+  sampleMs: Number(args.sample ?? (quick ? 40 : 80)),
+  samples: Number(args.samples ?? (quick ? 7 : 12)),
 };
+// Interference (other processes, efficiency cores) only ever adds time, so the fastest of the
+// calibrated ~80 ms batches is the most stable estimate on a shared machine. --stat=median also works.
+const stat = String(args.stat ?? 'min');
+if (!['min', 'median'].includes(stat)) throw new Error('--stat must be min or median');
+const nodeFlags = args.cold ? ['--no-opt', '--no-maglev'] : [];
 
-const simpleStringReplaceTestChaining = a => {
-  const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan('INFO')}] ${a.gray(ts)} ${a.green('Server started')} on ${a.yellow('http://localhost:3000')} `;
-};
+const env = { ...process.env };
+delete env.NO_COLOR;
+delete env.FORCE_COLOR;
+if (opts.nocolor) env.NO_COLOR = '1';
+else env.FORCE_COLOR = '3';
 
-const complexStyledTestChaining = a => {
-  const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} [${a.cyan.bold('INFO')}] ${a.gray.underline(ts)} ${a.green.bgRed('Server started')} on ${a.yellow('http://localhost:3000')} `;
-};
+const specs = Object.fromEntries(libNames.map(n => [n, resolveLib(n)]));
+const worker = fileURLToPath(new URL('./worker.js', import.meta.url));
 
-const complexStyledTestNesting = a => {
-  const ts = '2025-01-01 12:34:56';
-  return `[${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} [${a.cyan(a.bold('INFO'))}] ${a.gray(a.underline(ts))} ${a.green(a.bgRed('Server started'))} on ${a.yellow('http://localhost:3000')} `;
-};
+const mode = [
+  opts.literal ? 'literal inputs' : 'opaque inputs',
+  opts.nocolor ? 'NO_COLOR=1' : 'FORCE_COLOR=3',
+  args.cold ? 'cold (no TurboFan/Maglev)' : 'optimizing JIT',
+  opts.consume ? 'consume output' : null,
+]
+  .filter(Boolean)
+  .join(', ');
+console.log(`node ${process.version} | ${cpus()[0]?.model ?? 'unknown CPU'} | ${mode}`);
+console.log(
+  `${libNames.length} libs x ${scenarios.length} scenarios x ${rounds} rounds, one process per pair\n`
+);
 
-const deeplyNestedTestNesting = a => {
-  const ts = a.gray('2025-01-01 12:34:56');
-  const scope = a.magenta('[db]');
-  const level = a.bold(a.underline(a.red('ERROR')));
-  const msg = a.bold('Failed to connect to database');
-  const header = `${ts} ${scope} ${level} ${msg}`;
-
-  const detail = `host=${a.yellow('db.prod.internal')} port=${a.yellow('5432')} user=${a.cyan('service')}`;
-  const hint = a.dim('Retrying in ') + a.bold(a.yellow('5s')) + a.dim(' ...');
-  const caret = a.dim('    at ') + a.bold(a.cyan('connect (src/db.ts:42:13)'));
-
-  return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
-};
-
-const deeplyNestedTestChaining = a => {
-  const ts = a.gray('2025-01-01 12:34:56');
-  const scope = a.magenta('[db]');
-  const level = a.bold.underline.red('ERROR');
-  const msg = a.bold('Failed to connect to database');
-  const header = `${ts} ${scope} ${level} ${msg}`;
-
-  const detail = `host=${a.yellow('db.prod.internal')} port=${a.yellow('5432')} user=${a.cyan('service')}`;
-  const hint = a.dim('Retrying in ') + a.bold.yellow('5s') + a.dim(' ...');
-  const caret = a.dim('    at ') + a.bold.cyan('connect (src/db.ts:42:13)');
-
-  return `${header}\n  ${detail}\n  ${hint}\n  ${caret}`;
-};
-
-const nestedStringReplaceTestNesting = a => {
-  const user = 'alice';
-  const action = 'logged in';
-  const ip = '192.168.1.100';
-  return `[${a.underline(`${a.blue('AUTH')}] ${a.gray('user')} ${a.bold(a.green(user))}`)} ${a.gray('action')} ${a.bold(a.cyan(action))} ${a.gray('from')} ${a.yellow(ip)}`;
-};
-
-const nestedStringReplaceTestChaining = a => {
-  const user = 'alice';
-  const action = 'logged in';
-  const ip = '192.168.1.100';
-  return `[${a.underline(`${a.blue('AUTH')}] ${a.gray('user')} ${a.bold.green(user)}`)} ${a.gray('action')} ${a.bold.cyan(action)} ${a.gray('from')} ${a.yellow(ip)}`;
-};
-
-const manyStringsTestChaining = a => {
-  const lines = [
-    `${a.gray('12:00:00')} ${a.bold.magenta('GET')} /health ${a.green('200')} ${a.gray('3ms')}`,
-    `${a.gray('12:00:01')} ${a.underline.blue('POST')} /api/login ${a.bgYellow.black('302')} ${a.dim('15ms')}`,
-    `${a.gray('12:00:02')} ${a.inverse.cyan('GET')} /api/data ${a.bgRed.white('500')} ${a.italic.gray('21ms')}`,
-    `${a.gray('12:00:03')} ${a.bold.bgMagenta.white('PUT')} /api/user ${a.bgGreen.black('201')} ${a.strikethrough.red('7ms')}`,
-    `${a.gray('12:00:04')} ${a.yellowBright('DELETE')} /api/item ${a.bold.redBright('404')} ${a.bgBlue.white('12ms')}`,
-    `${a.gray('12:00:05')} ${a.bgCyan.black('PATCH')} /api/settings ${a.greenBright('204')} ${a.hidden('0ms')}`,
-    `${a.gray('12:00:06')} ${a.bold.underline.redBright('HEAD')} /api/status ${a.bgWhite.black('301')} ${a.dim.blue('5ms')}`,
-    `${a.gray('12:00:07')} ${a.bgGray.white('OPTIONS')} /api/help ${a.yellowBright('200')} ${a.bold.green('2ms')}`,
-    `${a.gray('12:00:08')} ${a.bold.inverse.bgBlue.white('TRACE')} /api/debug ${a.magentaBright('418')} ${a.italic.cyan('42ms')}`,
-  ];
-  return lines.join('\n');
-};
-
-const manyStringsTestNesting = a => {
-  const lines = [
-    `${a.gray('12:00:00')} ${a.bold(a.magenta('GET'))} /health ${a.green('200')} ${a.gray('3ms')}`,
-    `${a.gray('12:00:01')} ${a.underline(a.blue('POST'))} /api/login ${a.bgYellow(a.black('302'))} ${a.dim('15ms')}`,
-    `${a.gray('12:00:02')} ${a.inverse(a.cyan('GET'))} /api/data ${a.bgRed(a.white('500'))} ${a.italic(a.gray('21ms'))}`,
-    `${a.gray('12:00:03')} ${a.bold(a.bgMagenta(a.white('PUT')))} /api/user ${a.bgGreen(a.black('201'))} ${a.strikethrough(a.red('7ms'))}`,
-    `${a.gray('12:00:04')} ${a.yellowBright('DELETE')} /api/item ${a.bold(a.redBright('404'))} ${a.bgBlue(a.white('12ms'))}`,
-    `${a.gray('12:00:05')} ${a.bgCyan(a.black('PATCH'))} /api/settings ${a.greenBright('204')} ${a.hidden('0ms')}`,
-    `${a.gray('12:00:06')} ${a.bold(a.underline(a.redBright('HEAD')))} /api/status ${a.bgWhite(a.black('301'))} ${a.dim(a.blue('5ms'))}`,
-    `${a.gray('12:00:07')} ${a.bgGray(a.white('OPTIONS'))} /api/help ${a.yellowBright('200')} ${a.bold(a.green('2ms'))}`,
-    `${a.gray('12:00:08')} ${a.bold(a.inverse(a.bgBlue(a.white('TRACE'))))} /api/debug ${a.magentaBright('418')} ${a.italic(a.cyan('42ms'))}`,
-  ];
-  return lines.join('\n');
-};
-
-// ==================== ULTRA COMPLEX STRESS TESTS ====================
-
-const extremeChaining = a => {
-  // Test extreme chaining depth (6+ levels)
-  const header = a.bold.underline.italic.bgRed.white.blink('CRITICAL ALERT');
-  const user = a.inverse.strikethrough.dim.cyan.bgYellow.black('admin@example.com');
-  const action = a.bold.italic.underline.redBright.bgWhite.black('UNAUTHORIZED_ACCESS');
-  const location = a.dim.strikethrough.greenBright.bgMagenta.white('192.168.1.1');
-  
-  return `[${header}] User ${user} performed ${action} from ${location}`;
-};
-
-const realWorldJsonHighlighting = a => {
-  // Simulate JSON syntax highlighting with complex nesting
-  const json = `{
-  ${a.cyan('"users"')}: [
-    {
-      ${a.cyan('"id"')}: ${a.yellow('1')},
-      ${a.cyan('"name"')}: ${a.green('"John Doe"')},
-      ${a.cyan('"email"')}: ${a.green('"john@example.com"')},
-      ${a.cyan('"status"')}: ${a.green('"active"')},
-      ${a.cyan('"roles"')}: [${a.green('"admin"')}, ${a.green('"user"')}],
-      ${a.cyan('"metadata"')}: {
-        ${a.cyan('"created"')}: ${a.green('"2024-01-01T00:00:00Z"')},
-        ${a.cyan('"lastLogin"')}: ${a.yellow('null')},
-        ${a.cyan('"permissions"')}: {
-          ${a.cyan('"read"')}: ${a.magenta('true')},
-          ${a.cyan('"write"')}: ${a.magenta('false')},
-          ${a.cyan('"delete"')}: ${a.red('false')}
-        }
-      }
+const loadBefore = loadavg()[0];
+const results = {}; // scenario -> lib -> [time per round] (index = round, NaN if unsupported)
+const errors = {}; // lib -> scenario -> message
+for (let r = 0; r < rounds; r++) {
+  for (const sc of scenarios) {
+    const order = [...libNames].sort(() => Math.random() - 0.5);
+    for (const name of order) {
+      const out = execFileSync(
+        process.execPath,
+        [...nodeFlags, worker, JSON.stringify(specs[name]), sc, JSON.stringify(opts)],
+        { env, encoding: 'utf8' }
+      );
+      const res = JSON.parse(out.trim().split('\n').pop());
+      if (res.error) (errors[name] ??= {})[sc] = res.error;
+      ((results[sc] ??= {})[name] ??= []).push(res.error ? NaN : res[stat]);
     }
-  ]
-}`;
-  return json;
-};
+    process.stderr.write(`\rround ${r + 1}/${rounds}  ${sc.padEnd(34)}`);
+  }
+}
+process.stderr.write(`\r${' '.repeat(60)}\r`);
 
-const codeDiffSimulation = a => {
-  // Simulate a complex code diff with multiple colors and backgrounds
-  const lines = [
-    `${a.gray('@@')} ${a.cyan('-15,7')} ${a.cyan('+15,8')} ${a.gray('@@')} ${a.bold('function authenticate(user) {')}`,
-    `   ${a.gray('const token = generateToken(user);')}`,
-    `${a.bgRed.white('-  if (!token) {')}`,
-    `${a.bgRed.white('-    throw new Error("Token generation failed");')}`,
-    `${a.bgRed.white('-  }')}`,
-    `${a.bgGreen.black('+  if (!token || !validateToken(token)) {')}`,
-    `${a.bgGreen.black('+    logger.error("Authentication failed for user:", user.email);')}`,
-    `${a.bgGreen.black('+    throw new AuthenticationError("Invalid credentials");')}`,
-    `${a.bgGreen.black('+  }')}`,
-    `   ${a.gray('return { user, token, expiresAt: Date.now() + 3600000 };')}`,
-    ` ${a.gray('}')}`
-  ];
-  return lines.join('\n');
+const median = xs => {
+  const s = xs.filter(Number.isFinite).sort((a, b) => a - b);
+  return s.length ? s[s.length >> 1] : NaN;
 };
+const spread = xs => (xs.length > 1 ? (Math.max(...xs) - Math.min(...xs)) / median(xs) : 0);
+const fmtTime = ns =>
+  !Number.isFinite(ns) ? '-' : ns >= 1000 ? `${(ns / 1000).toFixed(2)}µs` : `${ns.toFixed(0)}ns`;
+const geomean = xs => Math.exp(xs.reduce((sum, x) => sum + Math.log(x), 0) / xs.length);
 
-const progressBarComplex = a => {
-  // Simulate a complex progress bar with multiple elements
-  const percent = 67;
-  const filled = Math.floor(percent / 2);
-  const empty = 50 - filled;
-  
-  const bar = a.bgGreen.black('█'.repeat(filled)) + a.bgGray.white('░'.repeat(empty));
-  const percentage = a.bold.cyan(`${percent}%`);
-  const status = a.italic.yellow('Processing large dataset...');
-  const speed = a.dim.magenta('1.2MB/s');
-  const eta = a.underline.green('ETA: 2m 34s');
-  const current = a.bold.white('834MB');
-  const total = a.dim.white('1.2GB');
-  
-  return `[${bar}] ${percentage} ${status} ${speed} ${eta} (${current}/${total})`;
-};
+// Paired ratios: in every round lib and ref ran back to back (random order), so ratio[r] cancels
+// slow drift such as other load starting or stopping. A scenario's ratio = median over rounds.
+const others = libNames.filter(n => n !== refName);
+const pairedRatios = (sc, n) =>
+  results[sc][n].map((t, r) => t / results[sc][refName][r]).filter(Number.isFinite);
 
-const unicodeAndEmojisStress = a => {
-  // Test with unicode characters, emojis, and complex text
-  const symbols = '⚠️🔥💀⚡🎯🚀💥⭐';
-  const languages = ['English', 'Español', '中文', '日本語', 'العربية', 'Русский'];
-  const mixedContent = [
-    `${a.red.bold('⚠️ WARNING:')} ${a.yellow('System overload detected')} ${a.green('✅')}`,
-    `${a.blue('🌐 Languages:')} ${languages.map(lang => a.cyan.underline(lang)).join(' | ')}`,
-    `${a.magenta('🔢 Unicode:')} ${a.bgYellow.black('ñáéíóú')} ${a.bgCyan.red('αβγδε')} ${a.bgMagenta.white('你好世界')}`,
-    `${a.rainbow ? a.rainbow('🌈 Rainbow text if supported') : a.bold.italic('🌈 Complex styling')}`
-  ];
-  return mixedContent.join('\n');
-};
-
-const nestedTemplatingStress = a => {
-  // Extremely complex template with deep nesting and conditional logic
-  const user = { name: 'Alice', role: 'admin', active: true, loginCount: 1337 };
-  const server = { name: 'prod-01', load: 0.89, memory: 0.76, disk: 0.23 };
-  
-  const userStatus = user.active 
-    ? a.green.bold('ACTIVE') 
-    : a.red.bold.blink('INACTIVE');
-    
-  const serverLoad = server.load > 0.8 
-    ? a.bgRed.white.bold(`${(server.load * 100).toFixed(1)}%`)
-    : server.load > 0.6 
-      ? a.bgYellow.black(`${(server.load * 100).toFixed(1)}%`)
-      : a.bgGreen.black(`${(server.load * 100).toFixed(1)}%`);
-      
-  const memoryBar = '█'.repeat(Math.floor(server.memory * 20)) + '░'.repeat(20 - Math.floor(server.memory * 20));
-  
-  return `
-${a.bold.underline.cyan('=== SYSTEM STATUS DASHBOARD ===')}
-${a.gray('┌')}${'─'.repeat(50)}${a.gray('┐')}
-${a.gray('│')} ${a.yellow('User:')} ${a.bold.white(user.name)} ${a.dim(`(${user.role})`)} ${userStatus.padEnd(20)} ${a.gray('│')}
-${a.gray('│')} ${a.yellow('Logins:')} ${a.cyan.bold(user.loginCount.toLocaleString())} ${a.dim('total sessions').padEnd(25)} ${a.gray('│')}
-${a.gray('│')} ${a.yellow('Server:')} ${a.bold.green(server.name)} ${a.dim('Load:')} ${serverLoad.padEnd(15)} ${a.gray('│')}
-${a.gray('│')} ${a.yellow('Memory:')} ${a.bgBlue.white(memoryBar)} ${a.white(`${(server.memory*100).toFixed(1)}%`)} ${a.gray('│')}
-${a.gray('└')}${'─'.repeat(50)}${a.gray('┘')}`;
-};
-
-const largeMixedContentStress = a => {
-  // Process a large amount of mixed content with various styling (nested API only)
-  const logEntries = [];
-  const levels = ['DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'];
-  const services = ['auth', 'api', 'db', 'cache', 'queue', 'worker', 'proxy'];
-  const ips = ['192.168.1.100', '10.0.0.25', '172.16.0.45', '203.0.113.20'];
-  
-  for (let i = 0; i < 25; i++) {
-    const timestamp = a.dim(a.gray(`2024-01-0${(i % 9) + 1} ${String(i % 24).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}`));
-    const service = a.cyan(a.bold(`[${services[i % services.length]}]`));
-    const level = levels[i % levels.length];
-    const ip = a.yellow(ips[i % ips.length]);
-    
-    let styledLevel;
-    switch(level) {
-      case 'DEBUG': styledLevel = a.dim(a.blue(level)); break;
-      case 'INFO':  styledLevel = a.green(a.bold(level)); break;
-      case 'WARN':  styledLevel = a.bgYellow(a.black(a.bold(level))); break;
-      case 'ERROR': styledLevel = a.bgRed(a.white(a.bold(level))); break;
-      case 'FATAL': styledLevel = a.bgMagenta(a.white(a.bold(a.blink(level)))); break;
+const label = n => (n.startsWith('dir:') ? `dir:${n.split('/').filter(Boolean).pop()}` : n);
+const short = n => (label(n).length > 11 ? `${label(n).slice(0, 10)}…` : label(n));
+console.log(
+  `time per scenario call (${stat} of samples) for ${label(refName)}; others as ratio to it`
+);
+console.log(
+  'lower = faster; ~ = paired ratios spread more than 5% across rounds; n/a = unsupported\n'
+);
+console.log(
+  'scenario'.padEnd(32) +
+    short(refName).padStart(11) +
+    others.map(n => short(n).padStart(12)).join('')
+);
+const summary = Object.fromEntries(others.map(n => [n, { ratios: [], perRound: [] }]));
+for (const sc of scenarios) {
+  const refMed = median(results[sc][refName]);
+  const refCell = errors[refName]?.[sc] ? 'n/a' : fmtTime(refMed);
+  let line = `${sc.padEnd(32)}${refCell.padStart(10)} `;
+  for (const n of others) {
+    const ratios = errors[n]?.[sc] || errors[refName]?.[sc] ? [] : pairedRatios(sc, n);
+    if (!ratios.length) {
+      line += 'n/a'.padStart(12);
+      continue;
     }
-    
-    const messages = [
-      `User authentication ${a.green('successful')} for ${a.cyan(a.underline('user@example.com'))}`,
-      `Database query ${a.red('failed')} - ${a.yellow('connection timeout')} after ${a.bold('5000ms')}`,
-      `Cache ${a.blue('hit')} for key ${a.italic(a.magenta('"user:session:abc123"'))} - ${a.green('retrieved in 2ms')}`,
-      `Rate limit ${a.bgRed(a.white('exceeded'))} for IP ${ip} - ${a.strikethrough('blocked for 60s')}`,
-      `Memory usage ${a.yellow('high')} - ${a.bold(a.red('89.5%'))} of ${a.cyan('8GB')} allocated`
-    ];
-    
-    const message = messages[i % messages.length];
-    logEntries.push(`${timestamp} ${service} ${styledLevel} ${message}`);
+    const ratio = median(ratios);
+    summary[n].ratios.push(ratio);
+    ratios.forEach((x, r) => (summary[n].perRound[r] ??= []).push(x));
+    line += `${ratio.toFixed(2)}${spread(ratios) > 0.05 ? '~' : ' '}`.padStart(12);
   }
-  
-  return logEntries.join('\n');
-};
+  console.log(line);
+}
 
-const advancedColorFunctionsTest = a => {
-  const hexColors = a.hex('#FF5733')('Hex Color #FF5733') + ' ' + 
-                   a.bgHex('#33FF57')(a.black('Background Hex'));
-  const rgbColors = a.rgb(255, 87, 51)('RGB(255,87,51)') + ' ' +
-                   a.bgRgb(51, 255, 87)(a.black('Background RGB'));
-                   
-  // Note: Some libraries might not support HSL, so we'll use a try-catch approach
-  let hslColors = '';
-  try {
-    if (a.hsl) {
-      hslColors = a.hsl(120, 100, 50)('HSL Green') + ' ' + a.bgHsl(240, 100, 50)(a.white('HSL Blue BG'));
-    }
-  } catch (e) {
-    hslColors = a.green('HSL Green') + ' ' + a.bgBlue.white('HSL Blue BG');
+console.log(
+  `\nsummary vs ${label(refName)} (geometric mean of per-scenario ratios; per-round geomeans in [])`
+);
+for (const n of others) {
+  const { ratios, perRound } = summary[n];
+  if (!ratios.length) {
+    console.log(`  ${label(n).padEnd(22)} no comparable scenarios`);
+    continue;
   }
-  
-  return `${hexColors}\n${rgbColors}\n${hslColors}`;
-};
+  const geo = geomean(ratios);
+  let verdict;
+  if (geo < 0.5) verdict = `${(1 / geo).toFixed(1)}x faster`;
+  else if (geo < 1) verdict = `${((1 / geo - 1) * 100).toFixed(1)}% faster`;
+  else if (geo > 2) verdict = `${geo.toFixed(1)}x slower`;
+  else verdict = `${((geo - 1) * 100).toFixed(1)}% slower`;
+  const rounds = perRound.map(xs => geomean(xs).toFixed(3)).join(' ');
+  const faster = ratios.filter(x => x < 0.97).length;
+  const slower = ratios.filter(x => x > 1.03).length;
+  console.log(
+    `  ${label(n).padEnd(22)} ${geo.toFixed(3)}  ${verdict.padEnd(14)} [${rounds}]  ` +
+      `${ratios.length} scenarios: >3% faster in ${faster}, >3% slower in ${slower}`
+  );
+}
 
-const memoryPressureTest = a => {
-  // Create many styled strings to test memory usage and performance
-  const results = [];
-  for (let i = 0; i < 100; i++) {
-    const styled = a.bold.underline.red(`Item ${i}`) + ' ' +
-                  a.bgGreen.black(`Status: ${i % 2 ? 'OK' : 'FAIL'}`) + ' ' +
-                  a.italic.cyan(`Progress: ${((i / 100) * 100).toFixed(1)}%`);
-    results.push(styled);
+const unsupported = Object.entries(errors);
+if (unsupported.length) {
+  console.log('\nunsupported:');
+  for (const [lib, byScenario] of unsupported) {
+    const first = Object.values(byScenario)[0];
+    const count = Object.keys(byScenario).length;
+    console.log(`  ${label(lib).padEnd(22)} ${count} scenarios (e.g. ${first})`);
   }
-  return results.join(' | ');
-};
-
-// Benchmark suites as callable runners
-function runSimpleTestNesting() {
-  new bench.Suite('Simple Test (Nesting)')
-    .add('ansi-aurora (eager)', () => simpleStringReplaceTestNesting(eager))
-    .add('ansi-aurora (lazy)', () => simpleStringReplaceTestNesting(lazy))
-    .add('picocolors  ', () => simpleStringReplaceTestNesting(picocolors))
-    .add('nanocolors  ', () => simpleStringReplaceTestNesting(nanocolors))
-    .add('yoctocolors ', () => simpleStringReplaceTestNesting(yoctocolors))
-    .add('colorette   ', () => simpleStringReplaceTestNesting(colorette))
-    .add('chalk       ', () => simpleStringReplaceTestNesting(chalk))
-    .add('kleur       ', () => simpleStringReplaceTestNesting(kleur))
-    .add('ansi-colors ', () => simpleStringReplaceTestNesting(ansicolors))
-    .add('colors      ', () => simpleStringReplaceTestNesting(colors))
-    .add('cli-color   ', () => simpleStringReplaceTestNesting(clicolor))
-    .on('start', () => console.log('\nStarting: Simple Test (Nesting)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
 }
 
-function runSimpleTestChaining() {
-  new bench.Suite('Simple Test (Chaining)')
-    .add('ansi-aurora (eager)', () => simpleStringReplaceTestChaining(eager))
-    .add('ansi-aurora (lazy)', () => simpleStringReplaceTestChaining(lazy))
-    .add('picocolors  ', () => simpleStringReplaceTestChaining(picocolors))
-    .add('nanocolors  ', () => simpleStringReplaceTestChaining(nanocolors))
-    .add('yoctocolors ', () => simpleStringReplaceTestChaining(yoctocolors))
-    .add('colorette   ', () => simpleStringReplaceTestChaining(colorette))
-    .add('chalk       ', () => simpleStringReplaceTestChaining(chalk))
-    .add('kleur       ', () => simpleStringReplaceTestChaining(kleur))
-    .add('ansi-colors ', () => simpleStringReplaceTestChaining(ansicolors))
-    .add('colors      ', () => simpleStringReplaceTestChaining(colors))
-    .add('cli-color   ', () => simpleStringReplaceTestChaining(clicolor))
-    .on('start', () => console.log('\nStarting: Simple Test (Chaining)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
+const loadAfter = loadavg()[0];
+const cores = cpus().length;
+console.log(
+  `\nload average: ${loadBefore.toFixed(1)} before, ${loadAfter.toFixed(1)} after (${cores} cores)`
+);
+if (Math.max(loadBefore, loadAfter) > cores * 0.5) {
+  console.log(
+    'WARNING: the machine was busy; expect noise. Re-run on an idle machine for decisions.'
+  );
 }
-
-function runComplexStyledTestChaining() {
-  new bench.Suite('Complex Styled Test (Chaining)')
-    .add('ansi-aurora (eager)', () => complexStyledTestChaining(eager))
-    .add('ansi-aurora (lazy)', () => complexStyledTestChaining(lazy))
-    .add('picocolors  ', () => complexStyledTestChaining(picocolors))
-    .add('nanocolors  ', () => complexStyledTestChaining(nanocolors))
-    .add('yoctocolors ', () => complexStyledTestChaining(yoctocolors))
-    .add('colorette   ', () => complexStyledTestChaining(colorette))
-    .add('chalk       ', () => complexStyledTestChaining(chalk))
-    .add('kleur       ', () => complexStyledTestChaining(kleur))
-    .add('ansi-colors ', () => complexStyledTestChaining(ansicolors))
-    .add('colors      ', () => complexStyledTestChaining(colors))
-    .add('cli-color   ', () => complexStyledTestChaining(clicolor))
-    .on('start', () => console.log('\nStarting: Complex Styled Test (Chaining)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runComplexStyledTestNesting() {
-  new bench.Suite('Complex Styled Test (Nesting)')
-    .add('ansi-aurora (eager)', () => complexStyledTestNesting(eager))
-    .add('ansi-aurora (lazy)', () => complexStyledTestNesting(lazy))
-    .add('picocolors  ', () => complexStyledTestNesting(picocolors))
-    .add('nanocolors  ', () => complexStyledTestNesting(nanocolors))
-    .add('yoctocolors ', () => complexStyledTestNesting(yoctocolors))
-    .add('colorette   ', () => complexStyledTestNesting(colorette))
-    .add('chalk       ', () => complexStyledTestNesting(chalk))
-    .add('kleur       ', () => complexStyledTestNesting(kleur))
-    .add('ansi-colors ', () => complexStyledTestNesting(ansicolors))
-    .add('colors      ', () => complexStyledTestNesting(colors))
-    .add('cli-color   ', () => complexStyledTestNesting(clicolor))
-    .on('start', () => console.log('\nStarting: Complex Styled Test (Nesting)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runNestedStringReplaceNesting() {
-  new bench.Suite('Nested String Replace (Nesting)')
-    .add('ansi-aurora (eager)', () => nestedStringReplaceTestNesting(eager))
-    .add('ansi-aurora (lazy)', () => nestedStringReplaceTestNesting(lazy))
-    .add('picocolors  ', () => nestedStringReplaceTestNesting(picocolors))
-    .add('nanocolors  ', () => nestedStringReplaceTestNesting(nanocolors))
-    .add('yoctocolors ', () => nestedStringReplaceTestNesting(yoctocolors))
-    .add('colorette   ', () => nestedStringReplaceTestNesting(colorette))
-    .add('chalk       ', () => nestedStringReplaceTestNesting(chalk))
-    .add('kleur       ', () => nestedStringReplaceTestNesting(kleur))
-    .add('ansi-colors ', () => nestedStringReplaceTestNesting(ansicolors))
-    .add('colors      ', () => nestedStringReplaceTestNesting(colors))
-    .add('cli-color   ', () => nestedStringReplaceTestNesting(clicolor))
-    .on('start', () => console.log('\nStarting: Nested String Replace (Nesting)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runNestedStringReplaceChaining() {
-  new bench.Suite('Nested String Replace (Chaining)')
-    .add('ansi-aurora (eager)', () => nestedStringReplaceTestChaining(eager))
-    .add('ansi-aurora (lazy)', () => nestedStringReplaceTestChaining(lazy))
-    .add('picocolors  ', () => nestedStringReplaceTestChaining(picocolors))
-    .add('nanocolors  ', () => nestedStringReplaceTestChaining(nanocolors))
-    .add('yoctocolors ', () => nestedStringReplaceTestChaining(yoctocolors))
-    .add('colorette   ', () => nestedStringReplaceTestChaining(colorette))
-    .add('chalk       ', () => nestedStringReplaceTestChaining(chalk))
-    .add('kleur       ', () => nestedStringReplaceTestChaining(kleur))
-    .add('ansi-colors ', () => nestedStringReplaceTestChaining(ansicolors))
-    .add('colors      ', () => nestedStringReplaceTestChaining(colors))
-    .add('cli-color   ', () => nestedStringReplaceTestChaining(clicolor))
-    .on('start', () => console.log('\nStarting: Nested String Replace (Chaining)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runManyStringsChaining() {
-  new bench.Suite('Many Strings (Chaining)')
-    .add('ansi-aurora (eager)', () => manyStringsTestChaining(eager))
-    .add('ansi-aurora (lazy)', () => manyStringsTestChaining(lazy))
-    .add('picocolors  ', () => manyStringsTestChaining(picocolors))
-    .add('nanocolors  ', () => manyStringsTestChaining(nanocolors))
-    .add('yoctocolors ', () => manyStringsTestChaining(yoctocolors))
-    .add('colorette   ', () => manyStringsTestChaining(colorette))
-    .add('chalk       ', () => manyStringsTestChaining(chalk))
-    .add('kleur       ', () => manyStringsTestChaining(kleur))
-    .add('ansi-colors ', () => manyStringsTestChaining(ansicolors))
-    .add('colors      ', () => manyStringsTestChaining(colors))
-    .add('cli-color   ', () => manyStringsTestChaining(clicolor))
-    .on('start', () => console.log('\nStarting: Many Strings (Chaining)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runManyStringsNesting() {
-  new bench.Suite('Many Strings (Nesting)')
-    .add('ansi-aurora (eager)', () => manyStringsTestNesting(eager))
-    .add('ansi-aurora (lazy)', () => manyStringsTestNesting(lazy))
-    .add('picocolors  ', () => manyStringsTestNesting(picocolors))
-    .add('nanocolors  ', () => manyStringsTestNesting(nanocolors))
-    .add('yoctocolors ', () => manyStringsTestNesting(yoctocolors))
-    .add('colorette   ', () => manyStringsTestNesting(colorette))
-    .add('chalk       ', () => manyStringsTestNesting(chalk))
-    .add('kleur       ', () => manyStringsTestNesting(kleur))
-    .add('ansi-colors ', () => manyStringsTestNesting(ansicolors))
-    .add('colors      ', () => manyStringsTestNesting(colors))
-    .add('cli-color   ', () => manyStringsTestNesting(clicolor))
-    .on('start', () => console.log('\nStarting: Many Strings (Nesting)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runDeeplyNestedNesting() {
-  new bench.Suite('Deeply Nested Structures (Nesting)')
-    .add('ansi-aurora (eager)', () => deeplyNestedTestNesting(eager))
-    .add('ansi-aurora (lazy)', () => deeplyNestedTestNesting(lazy))
-    .add('picocolors  ', () => deeplyNestedTestNesting(picocolors))
-    .add('colorette   ', () => deeplyNestedTestNesting(colorette))
-    .add('yoctocolors ', () => deeplyNestedTestNesting(yoctocolors))
-    .add('chalk       ', () => deeplyNestedTestNesting(chalk))
-    .add('kleur       ', () => deeplyNestedTestNesting(kleur))
-    .add('ansi-colors ', () => deeplyNestedTestNesting(ansicolors))
-    .add('colors      ', () => deeplyNestedTestNesting(colors))
-    .add('cli-color   ', () => deeplyNestedTestNesting(clicolor))
-    .add('nanocolors  ', () => deeplyNestedTestNesting(nanocolors))
-    .on('start', () => console.log('\nStarting: Deeply Nested Structures (Nesting)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runDeeplyNestedChaining() {
-  new bench.Suite('Deeply Nested Structures (Chaining)')
-    .add('ansi-aurora (eager)', () => deeplyNestedTestChaining(eager))
-    .add('ansi-aurora (lazy)', () => deeplyNestedTestChaining(lazy))
-    .add('picocolors  ', () => deeplyNestedTestChaining(picocolors))
-    .add('colorette   ', () => deeplyNestedTestChaining(colorette))
-    .add('yoctocolors ', () => deeplyNestedTestChaining(yoctocolors))
-    .add('chalk       ', () => deeplyNestedTestChaining(chalk))
-    .add('kleur       ', () => deeplyNestedTestChaining(kleur))
-    .add('ansi-colors ', () => deeplyNestedTestChaining(ansicolors))
-    .add('colors      ', () => deeplyNestedTestChaining(colors))
-    .add('cli-color   ', () => deeplyNestedTestChaining(clicolor))
-    .add('nanocolors  ', () => deeplyNestedTestChaining(nanocolors))
-    .on('start', () => console.log('\nStarting: Deeply Nested Structures (Chaining)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-// ==================== ULTRA COMPLEX STRESS BENCHMARKS ====================
-
-function runStressExtremeChaining() {
-  new bench.Suite('STRESS: Extreme Chaining (6+ levels)')
-    .add('ansi-aurora (eager)', () => extremeChaining(eager))
-    .add('ansi-aurora (lazy)', () => extremeChaining(lazy))
-    .add('picocolors  ', () => extremeChaining(picocolors))
-    .add('colorette   ', () => extremeChaining(colorette))
-    .add('yoctocolors ', () => extremeChaining(yoctocolors))
-    .add('chalk       ', () => extremeChaining(chalk))
-    .add('kleur       ', () => extremeChaining(kleur))
-    .add('ansi-colors ', () => extremeChaining(ansicolors))
-    .add('colors      ', () => extremeChaining(colors))
-    .add('cli-color   ', () => extremeChaining(clicolor))
-    .add('nanocolors  ', () => extremeChaining(nanocolors))
-    .on('start', () => console.log('\n🔥 Starting: STRESS - Extreme Chaining (6+ levels)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressRealWorldJson() {
-  new bench.Suite('STRESS: Real-world JSON Syntax Highlighting')
-    .add('ansi-aurora (eager)', () => realWorldJsonHighlighting(eager))
-    .add('ansi-aurora (lazy)', () => realWorldJsonHighlighting(lazy))
-    .add('picocolors  ', () => realWorldJsonHighlighting(picocolors))
-    .add('colorette   ', () => realWorldJsonHighlighting(colorette))
-    // .add('yoctocolors ', () => realWorldJsonHighlighting(yoctocolors))
-    // .add('chalk       ', () => realWorldJsonHighlighting(chalk))
-    // .add('kleur       ', () => realWorldJsonHighlighting(kleur))
-    // .add('ansi-colors ', () => realWorldJsonHighlighting(ansicolors))
-    // .add('colors      ', () => realWorldJsonHighlighting(colors))
-    // .add('cli-color   ', () => realWorldJsonHighlighting(clicolor))
-    // .add('nanocolors  ', () => realWorldJsonHighlighting(nanocolors))
-    .on('start', () => console.log('\n📄 Starting: STRESS - Real-world JSON Syntax Highlighting'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressCodeDiff() {
-  new bench.Suite('STRESS: Code Diff Simulation')
-    .add('ansi-aurora (eager)', () => codeDiffSimulation(eager))
-    .add('ansi-aurora (lazy)', () => codeDiffSimulation(lazy))
-    .add('picocolors  ', () => codeDiffSimulation(picocolors))
-    .add('colorette   ', () => codeDiffSimulation(colorette))
-    .add('yoctocolors ', () => codeDiffSimulation(yoctocolors))
-    .add('chalk       ', () => codeDiffSimulation(chalk))
-    .add('kleur       ', () => codeDiffSimulation(kleur))
-    .add('ansi-colors ', () => codeDiffSimulation(ansicolors))
-    .add('colors      ', () => codeDiffSimulation(colors))
-    .add('cli-color   ', () => codeDiffSimulation(clicolor))
-    .add('nanocolors  ', () => codeDiffSimulation(nanocolors))
-    .on('start', () => console.log('\n🔧 Starting: STRESS - Code Diff Simulation'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressProgressBar() {
-  new bench.Suite('STRESS: Complex Progress Bar')
-    .add('ansi-aurora (eager)', () => progressBarComplex(eager))
-    .add('ansi-aurora (lazy)', () => progressBarComplex(lazy))
-    .add('picocolors  ', () => progressBarComplex(picocolors))
-    .add('colorette   ', () => progressBarComplex(colorette))
-    .add('yoctocolors ', () => progressBarComplex(yoctocolors))
-    .add('chalk       ', () => progressBarComplex(chalk))
-    .add('kleur       ', () => progressBarComplex(kleur))
-    .add('ansi-colors ', () => progressBarComplex(ansicolors))
-    .add('colors      ', () => progressBarComplex(colors))
-    .add('cli-color   ', () => progressBarComplex(clicolor))
-    .add('nanocolors  ', () => progressBarComplex(nanocolors))
-    .on('start', () => console.log('\n📊 Starting: STRESS - Complex Progress Bar'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressUnicode() {
-  new bench.Suite('STRESS: Unicode & Emojis')
-    .add('ansi-aurora (eager)', () => unicodeAndEmojisStress(eager))
-    .add('ansi-aurora (lazy)', () => unicodeAndEmojisStress(lazy))
-    .add('picocolors  ', () => unicodeAndEmojisStress(picocolors))
-    .add('colorette   ', () => unicodeAndEmojisStress(colorette))
-    .add('yoctocolors ', () => unicodeAndEmojisStress(yoctocolors))
-    .add('chalk       ', () => unicodeAndEmojisStress(chalk))
-    .add('kleur       ', () => unicodeAndEmojisStress(kleur))
-    .add('ansi-colors ', () => unicodeAndEmojisStress(ansicolors))
-    .add('colors      ', () => unicodeAndEmojisStress(colors))
-    .add('cli-color   ', () => unicodeAndEmojisStress(clicolor))
-    .add('nanocolors  ', () => unicodeAndEmojisStress(nanocolors))
-    .on('start', () => console.log('\n🌍 Starting: STRESS - Unicode & Emojis'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressDashboard() {
-  new bench.Suite('STRESS: Complex Dashboard Template')
-    .add('ansi-aurora (eager)', () => nestedTemplatingStress(eager))
-    .add('ansi-aurora (lazy)', () => nestedTemplatingStress(lazy))
-    .add('picocolors  ', () => nestedTemplatingStress(picocolors))
-    .add('colorette   ', () => nestedTemplatingStress(colorette))
-    .add('yoctocolors ', () => nestedTemplatingStress(yoctocolors))
-    .add('chalk       ', () => nestedTemplatingStress(chalk))
-    .add('kleur       ', () => nestedTemplatingStress(kleur))
-    .add('ansi-colors ', () => nestedTemplatingStress(ansicolors))
-    .add('colors      ', () => nestedTemplatingStress(colors))
-    .add('cli-color   ', () => nestedTemplatingStress(clicolor))
-    .add('nanocolors  ', () => nestedTemplatingStress(nanocolors))
-    .on('start', () => console.log('\n📋 Starting: STRESS - Complex Dashboard Template'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressLargeMixed() {
-  new bench.Suite('STRESS: Large Mixed Content (25 log entries)')
-    .add('ansi-aurora (eager)', () => largeMixedContentStress(eager))
-    .add('ansi-aurora (lazy)', () => largeMixedContentStress(lazy))
-    .add('picocolors  ', () => largeMixedContentStress(picocolors))
-    .add('colorette   ', () => largeMixedContentStress(colorette))
-    .add('yoctocolors ', () => largeMixedContentStress(yoctocolors))
-    .add('chalk       ', () => largeMixedContentStress(chalk))
-    .add('kleur       ', () => largeMixedContentStress(kleur))
-    .add('ansi-colors ', () => largeMixedContentStress(ansicolors))
-    .add('colors      ', () => largeMixedContentStress(colors))
-    .add('cli-color   ', () => largeMixedContentStress(clicolor))
-    .add('nanocolors  ', () => largeMixedContentStress(nanocolors))
-    .on('start', () => console.log('\n📦 Starting: STRESS - Large Mixed Content (25 log entries)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressAdvancedColors() {
-  new bench.Suite('STRESS: Advanced Color Functions (Hex/RGB/HSL)')
-    .add('ansi-aurora (eager)', () => advancedColorFunctionsTest(eager))
-    .add('ansi-aurora (lazy)', () => advancedColorFunctionsTest(lazy))
-    .add('picocolors  ', () => advancedColorFunctionsTest(picocolors))
-    .add('colorette   ', () => advancedColorFunctionsTest(colorette))
-    .add('yoctocolors ', () => advancedColorFunctionsTest(yoctocolors))
-    .add('chalk       ', () => advancedColorFunctionsTest(chalk))
-    .add('kleur       ', () => advancedColorFunctionsTest(kleur))
-    .add('ansi-colors ', () => advancedColorFunctionsTest(ansicolors))
-    .add('colors      ', () => advancedColorFunctionsTest(colors))
-    .add('cli-color   ', () => advancedColorFunctionsTest(clicolor))
-    .add('nanocolors  ', () => advancedColorFunctionsTest(nanocolors))
-    .on('start', () => console.log('\n🎨 Starting: STRESS - Advanced Color Functions (Hex/RGB/HSL)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-function runStressMemoryPressure() {
-  new bench.Suite('STRESS: Memory Pressure (100 styled strings)')
-    .add('ansi-aurora (eager)', () => memoryPressureTest(eager))
-    .add('ansi-aurora (lazy)', () => memoryPressureTest(lazy))
-    .add('picocolors  ', () => memoryPressureTest(picocolors))
-    .add('colorette   ', () => memoryPressureTest(colorette))
-    .add('yoctocolors ', () => memoryPressureTest(yoctocolors))
-    .add('chalk       ', () => memoryPressureTest(chalk))
-    .add('kleur       ', () => memoryPressureTest(kleur))
-    .add('ansi-colors ', () => memoryPressureTest(ansicolors))
-    .add('colors      ', () => memoryPressureTest(colors))
-    .add('cli-color   ', () => memoryPressureTest(clicolor))
-    .add('nanocolors  ', () => memoryPressureTest(nanocolors))
-    .on('start', () => console.log('\n🧠 Starting: STRESS - Memory Pressure (100 styled strings)'))
-    .on('cycle', ({ target: { name, hz } }) =>
-      console.log(`${name.padEnd(12)} ${Math.floor(hz).toLocaleString()} ops/sec`)
-    )
-    .on('complete', () => console.log('\n'))
-    .run();
-}
-
-// Select which suites to run (comment out entries to skip)
-const enabledSuites = [
-  // 'simpleTestNesting',
-  // 'simpleTestChaining',
-  // 'complexStyledTestChaining',
-  // 'complexStyledTestNesting',
-  // 'nestedStringReplaceNesting',
-  // 'nestedStringReplaceChaining',
-  // 'manyStringsChaining',
-  // 'manyStringsNesting',
-  // 'deeplyNestedNesting',
-  // 'deeplyNestedChaining',
-  // 'stressExtremeChaining',
-  // 'stressRealWorldJson',
-  // 'stressCodeDiff',
-  // 'stressProgressBar',
-  'stressUnicode',
-  'stressDashboard',
-  'stressLargeMixed',
-  'stressAdvancedColors',
-  'stressMemoryPressure',
-];
-
-const RUNNERS = {
-  simpleTestNesting: runSimpleTestNesting,
-  simpleTestChaining: runSimpleTestChaining,
-  complexStyledTestChaining: runComplexStyledTestChaining,
-  complexStyledTestNesting: runComplexStyledTestNesting,
-  nestedStringReplaceNesting: runNestedStringReplaceNesting,
-  nestedStringReplaceChaining: runNestedStringReplaceChaining,
-  manyStringsChaining: runManyStringsChaining,
-  manyStringsNesting: runManyStringsNesting,
-  deeplyNestedNesting: runDeeplyNestedNesting,
-  deeplyNestedChaining: runDeeplyNestedChaining,
-  stressExtremeChaining: runStressExtremeChaining,
-  stressRealWorldJson: runStressRealWorldJson,
-  stressCodeDiff: runStressCodeDiff,
-  stressProgressBar: runStressProgressBar,
-  stressUnicode: runStressUnicode,
-  stressDashboard: runStressDashboard,
-  stressLargeMixed: runStressLargeMixed,
-  stressAdvancedColors: runStressAdvancedColors,
-  stressMemoryPressure: runStressMemoryPressure,
-};
-
-for (const key of enabledSuites) {
-  const fn = RUNNERS[key];
-  if (typeof fn === 'function') fn();
+if (args.json) {
+  writeFileSync(String(args.json), JSON.stringify({ mode, stat, results, errors }, null, 1));
 }
