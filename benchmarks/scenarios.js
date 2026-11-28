@@ -365,6 +365,16 @@ const compiledLogLine = a => {
   return compiledLine(`12:00:${i % 60}`, `request #${i} served`, `${(i * 7) % 1000}ms`);
 };
 
+// Dynamic colors whose arguments change on every call (a gradient, a heat map): the color itself
+// cannot be folded into the call site, unlike in advancedColorFunctionsTest.
+const gradientLine = a => {
+  const i = ++counter;
+  const fg = a.rgb(i & 255, (i * 3) & 255, 128);
+  const bg = a.bgRgb(64, i & 255, (i * 7) & 255);
+  const hue = a.hsl(i % 360, 100, 50);
+  return `${fg('gradient')} ${bg(' cell ')} ${hue('hue')}`;
+};
+
 export const SCENARIOS = {
   simpleStringReplaceTestNesting,
   simpleStringReplaceTestChaining,
@@ -395,6 +405,7 @@ export const SCENARIOS = {
   multiSegmentLine,
   dynamicLogLine,
   compiledLogLine,
+  gradientLine,
 };
 
 // Tags let you run a subset: --scenarios=tag:chaining
@@ -428,4 +439,5 @@ export const TAGS = {
   multiSegmentLine: ['nesting'],
   dynamicLogLine: ['nesting', 'stateful'],
   compiledLogLine: ['nesting', 'stateful', 'compile'],
+  gradientLine: ['color-functions', 'stateful'],
 };

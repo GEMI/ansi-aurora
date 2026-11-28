@@ -898,7 +898,14 @@ function memoizedColor(name, basic) {
       factory = dynamicColors(basic)[name];
       cache = new Map();
     }
-    const key = b === undefined ? `${a}` : `${a},${b},${c}`;
+    // The cache key of three small non-negative integers (rgb(255, 87, 51), hsl(120, 100, 50)) is
+    // one integer: 10 bits each. Building and hashing a string key on every call cost more than
+    // building the color itself. Everything else (fractions, negatives, strings) uses a string.
+    let key;
+    if (b === undefined) key = `${a}`;
+    else if ((a & 1023) === a && (b & 1023) === b && (c & 1023) === c) {
+      key = (a << 20) | (b << 10) | c;
+    } else key = `${a},${b},${c}`;
     let formatter = cache.get(key);
     if (formatter === undefined) {
       formatter = factory(a, b, c);
