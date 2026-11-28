@@ -23,15 +23,23 @@ const MARK = '__AURORA_EAGER__';
 const count = (text, part) => text.split(part).length - 1;
 
 const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-const marked = count(source, 'eager(function');
-const { code: minified } = await minify(source.replaceAll('eager(function', `${MARK}(function`), {
+// The formatter may break the line after `eager(`, so white space is allowed there. Every other
+// use of the name would stay behind as a call that does nothing: refuse to build with one.
+// (`eager()` with nothing in it is how the comments refer to it.)
+const MARKED = /\beager\(\s*function\b/g;
+const marked = (source.match(MARKED) ?? []).length;
+const stray = source.match(/\beager\((?!\s*function\b|\))/g);
+if (marked === 0 || stray) {
+  throw new Error('build: eager() must be called with a function expression written in place');
+}
+const { code: minified } = await minify(source.replace(MARKED, `${MARK}(function`), {
   module: true,
   compress: true,
   mangle: true,
   format: { comments: false },
 });
 const code = minified.replaceAll(`${MARK}(function`, '(function');
-if (count(minified, `${MARK}(function`) !== marked || code.includes(MARK) || marked === 0) {
+if (count(minified, `${MARK}(function`) !== marked || code.includes(MARK)) {
   throw new Error(
     `build: ${marked} functions are marked with eager() in index.js, but ` +
       `${count(minified, `${MARK}(function`)} markers came out of the minifier in a usable form`
