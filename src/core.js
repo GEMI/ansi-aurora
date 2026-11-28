@@ -919,19 +919,19 @@ function makeLazyFormatter(open, close) {
   const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
   const replace = styleName ? LAZY_COLORS[styleName].replace : open;
 
-  // Inline optimized formatter for micro-optimization (avoid function call overhead)
+  // Search for this style's close code directly, starting after where an open code would sit.
+  // One scan per call: a separate ESC pre-scan only looked faster with literal inputs that V8
+  // constant-folds; with real inputs it scanned every nested string twice.
   const optimizedFormatterString = `
     return function optimizedFormatter(input) {
       const str = (typeof input === 'string') ? input : String(input);
       if (str.length === 0) return '';
-      const hasAnsi = ~str.indexOf('\\x1b');
-      if (!hasAnsi) {
-        return '${open}' + str + '${close}';
-      }
-      return formatter(input, '${open}', '${close}', '${replace}');
+      const index = str.indexOf('${close}', ${open.length});
+      if (index === -1) return '${open}' + str + '${close}';
+      return '${open}' + replaceClose(str, '${close}', '${replace}', index) + '${close}';
     }
   `;
-  const fastFormatter = new Function('formatter', optimizedFormatterString)(replaceStyles);
+  const fastFormatter = new Function('replaceClose', optimizedFormatterString)(replaceClose);
 
   // Ensure consistent hidden class by adding identical properties in same order
   fastFormatter.open = open;
