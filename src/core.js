@@ -870,7 +870,7 @@ function createNewLazyChain(styles = []) {
     .join('');
 
   const chainFunction = function (input) {
-    if (isLazyString(input)) {
+    if (typeof input !== 'string' && isLazyString(input)) {
       // Handle lazy strings with AST building
       let result = input._root;
       for (const style of styles) {
@@ -922,7 +922,7 @@ function createChain2(style1, style2) {
   const closeCombined = style2.close + style1.close;
 
   const chainFunction = function (input) {
-    if (isLazyString(input)) {
+    if (typeof input !== 'string' && isLazyString(input)) {
       // Handle lazy strings with AST building
       let result = input._root;
       result = createLazyNode('wrap', {
