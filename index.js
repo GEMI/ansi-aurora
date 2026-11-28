@@ -5,6 +5,21 @@
 // For the same reason everything per style is generated from the one table below instead of being
 // written out: the file is read and parsed on every start, so its size is start-up time.
 
+// ---- Functions compiled together with the module ----
+
+// V8 compiles a function when it is first called: it reads the function's source a second time
+// and builds its code right then, in the middle of the program's first color call. That, not the
+// work the functions do, was most of the cost of first use (the first chain: 55 of 60 microseconds).
+// A function expression in parentheses is compiled together with the module instead, in the one
+// pass that reads the file anyway.
+//
+// eager() marks the functions that run while the module is imported or on the first color call
+// and the first chain. Here it only returns its argument; scripts/build.js replaces every call of
+// it by a pair of parentheses in dist/index.js (written out in this file the parentheses would
+// not survive the formatter, nor the minifier). Functions that many programs never call stay
+// unmarked: compiling them up front would be paid by every program.
+const eager = fn => fn;
+
 // ---- The style table ----
 
 // What runs while the module is imported is start-up time of every program that uses it, so this
@@ -226,7 +241,7 @@ const isColorSupported =
     !!env.CI);
 
 // NO_COLOR / --no-color / FORCE_COLOR decide before anything is detected; undefined = not forced
-function forcedColorLevel() {
+const forcedColorLevel = eager(function forcedColorLevel() {
   const force = env.FORCE_COLOR;
   if (env.NO_COLOR || argv.includes('--no-color')) return 0;
   if (typeof force !== 'undefined') {
@@ -235,23 +250,23 @@ function forcedColorLevel() {
     if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
   }
   return undefined;
-}
+});
 
 // What the environment says about the terminal (0 = nothing: fall back to "is it a TTY?")
-function envColorLevel() {
+const envColorLevel = eager(function envColorLevel() {
   if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
   if (/256(color)?/i.test(env.TERM || '')) return 2;
   return p.platform === 'win32' ? 1 : 0;
-}
+});
 
-function detectColorLevel() {
+const detectColorLevel = eager(function detectColorLevel() {
   const forced = forcedColorLevel();
   if (forced !== undefined) return forced;
   // process.stdout is only touched when nothing else decides: creating the stream is not free
   return envColorLevel() || ((p.stdout || {}).isTTY ? 1 : 0);
-}
+});
 
-function detectColorLevelForStream(stream) {
+const detectColorLevelForStream = eager(function detectColorLevelForStream(stream) {
   const forced = forcedColorLevel();
   if (forced !== undefined) return forced;
   // Prefer Node stream getColorDepth if available
@@ -265,18 +280,15 @@ function detectColorLevelForStream(stream) {
     }
   } catch {}
   return envColorLevel() || (stream && stream.isTTY ? 1 : 0);
-}
-
-const levelInfo = level => ({
-  level,
-  hasBasic: level >= 1,
-  has256: level >= 2,
-  has16m: level >= 3,
 });
 
-export function getSupportsColor() {
+const levelInfo = eager(function levelInfo(level) {
+  return { level, hasBasic: level >= 1, has256: level >= 2, has16m: level >= 3 };
+});
+
+export const getSupportsColor = eager(function getSupportsColor() {
   return levelInfo(detectColorLevel());
-}
+});
 
 export const supportsColor = getSupportsColor();
 
@@ -615,7 +627,7 @@ function planStyledChain(styles) {
 // Creating a chain is start-up cost for a short-lived program (every `aurora.red.bold` it uses
 // is created once per run, in code that has not been compiled yet), so this function does as
 // little as it can and calls nothing: the plan for styled text is made when styled text arrives.
-function createChain(styles) {
+const createChain = eager(function createChain(styles) {
   const count = styles.length;
   let open;
   let close;
@@ -644,17 +656,17 @@ function createChain(styles) {
   const plainClose = close;
 
   let plan;
-  const chainFunction = function (input) {
+  const chainFunction = eager(function (input) {
     const str = typeof input === 'string' ? input : String(input);
     if (str.length === 0) return '';
     if (str.indexOf('\x1b') === -1) return plainOpen + str + plainClose;
     if (plan === undefined) plan = planStyledChain(styles);
     return plan.distinct ? restyleChain(str, plan) : restyleOneByOne(str, plan.order);
-  };
+  });
 
   chainFunction._styles = styles;
   return Object.setPrototypeOf(chainFunction, FORMATTER_PROTO);
-}
+});
 
 // The descriptor that caches a resolved chain on its parent; reused for every chain
 const CACHED_CHAIN = { value: undefined, writable: false, enumerable: false, configurable: false };
@@ -667,18 +679,18 @@ const CACHED_CHAIN = { value: undefined, writable: false, enumerable: false, con
 // constant-folds; with real inputs it scanned every nested string twice.)
 // Text shorter than an open code plus the close code cannot contain the close code where it is
 // searched, so short tokens ('INFO', '200', '3ms') skip the search altogether.
-function createFormatter(open, close, replace) {
+const createFormatter = eager(function createFormatter(open, close, replace) {
   const openLength = open.length;
   const minLength = openLength + close.length;
-  return function optimizedFormatter(input) {
+  return eager(function optimizedFormatter(input) {
     const str = typeof input === 'string' ? input : String(input);
     const length = str.length;
     if (length < minLength) return length === 0 ? '' : open + str + close;
     const index = str.indexOf(close, openLength);
     if (index === -1) return open + str + close;
     return open + replaceClose(str, close, replace, index) + close;
-  };
-}
+  });
+});
 
 // The formatters are built when the first instance with colors is created, and shared by all of
 // them. A process whose output has no colors (piped, NO_COLOR, CI logs) never builds them, and
@@ -686,7 +698,7 @@ function createFormatter(open, close, replace) {
 // They are kept as [name, formatter] entries: an instance is built from entries in one step, and
 // building an intermediate object with 60+ properties first would cost about as much again.
 let FORMATTER_ENTRIES;
-function colorFormatters() {
+const colorFormatters = eager(function colorFormatters() {
   if (FORMATTER_ENTRIES !== undefined) return FORMATTER_ENTRIES;
 
   FORMATTER_ENTRIES = [];
@@ -695,7 +707,7 @@ function colorFormatters() {
     Object.defineProperty(FORMATTER_PROTO, name, {
       // `parent.name`: a single formatter (it has _style) starts a chain of two styles, a chain
       // (it has _styles) grows by one
-      get() {
+      get: eager(function () {
         const single = this._style;
         const chain = createChain(
           single === undefined ? this._styles.concat(style) : [single, style]
@@ -704,7 +716,7 @@ function colorFormatters() {
         Object.defineProperty(this, name, CACHED_CHAIN);
         CACHED_CHAIN.value = undefined;
         return chain;
-      },
+      }),
       configurable: true,
     });
 
@@ -720,7 +732,7 @@ function colorFormatters() {
     FORMATTER_ENTRIES.push([name, Object.setPrototypeOf(formatter, FORMATTER_PROTO)]);
   }
   return FORMATTER_ENTRIES;
-}
+});
 
 // Colors disabled: every style is this one function. It returns a plain string, exactly the
 // enabled output without ANSI codes (previously a lazy object, which broke .length/.padEnd), and
@@ -730,13 +742,13 @@ function colorFormatters() {
 // result but tells the compiler that this branch returns a string too; without it the caller
 // converts the result once more when it lands in a template literal (measured: lines built with
 // template literals 3-6% slower than before instead of 10% faster).
-function NOOP_FORMATTER(input) {
+const NOOP_FORMATTER = eager(function NOOP_FORMATTER(input) {
   // eslint-disable-next-line prefer-template -- a template literal here is the generic routine again
   return typeof input === 'string' ? input + '' : `${input}`;
-}
+});
 
 let NOOP_ENTRIES;
-function plainFormatters() {
+const plainFormatters = eager(function plainFormatters() {
   if (NOOP_ENTRIES !== undefined) return NOOP_ENTRIES;
 
   const noopProto = Object.create(Function.prototype);
@@ -747,7 +759,7 @@ function plainFormatters() {
   }
   Object.setPrototypeOf(NOOP_FORMATTER, noopProto);
   return NOOP_ENTRIES;
-}
+});
 
 // ---- Compiled lines ----
 
@@ -950,7 +962,7 @@ const noColor = () => str => str || '';
 
 // Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color.
 // The output depends only on the arguments: the color level is fixed when the instance is created.
-function memoizedColor(name, basic) {
+const memoizedColor = eager(function memoizedColor(name, basic) {
   let factory;
   let cache;
   return (a, b, c) => {
@@ -973,7 +985,7 @@ function memoizedColor(name, basic) {
     }
     return formatter;
   };
-}
+});
 
 // ---- Instances ----
 
@@ -994,7 +1006,7 @@ class Instance {
   }
 }
 
-export function createAnsiAuroraLazy(arg = isColorSupported) {
+export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg = isColorSupported) {
   // Back-compat: accept boolean to force enable/disable, or options object
   const options = typeof arg === 'object' && arg !== null ? arg : {};
   const forceEnabled = typeof arg === 'boolean' ? arg : undefined;
@@ -1034,7 +1046,7 @@ export function createAnsiAuroraLazy(arg = isColorSupported) {
   // Object.fromEntries keeps the instance in V8's fast-property mode (an `obj[name] = value`
   // loop would turn it into a hash table, and every aurora.red lookup into a hash lookup)
   return Object.freeze(Object.fromEntries(entries));
-}
+});
 
 // ---- Buffered output ----
 
@@ -1075,7 +1087,7 @@ export function createWriter(stream = p.stdout, options = {}) {
 // ---- Standalone dynamic color helpers ----
 
 // Each export sets the helpers up when it is first called
-const standalone = name => {
+const standalone = eager(function standalone(name) {
   let helper;
   return (...args) => {
     if (helper === undefined) {
@@ -1084,7 +1096,7 @@ const standalone = name => {
     }
     return helper(...args);
   };
-};
+});
 
 export const hex = standalone('hex');
 export const bgHex = standalone('bgHex');

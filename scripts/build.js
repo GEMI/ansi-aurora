@@ -7,18 +7,40 @@
 // (npm run test:dist).
 //
 // Only names local to the module are shortened: property names (and so the whole API) stay.
+//
+// The build also makes V8 compile the functions marked with eager() in index.js together with the
+// module: every `eager(function ...)` becomes `(function ...)`. A function expression that starts
+// right after an opening parenthesis is compiled in the pass that reads the file; any other
+// function is only skimmed there and compiled when it is first called, in the middle of the
+// program's first color call. The marker travels through the minifier as a call of a name the
+// minifier knows nothing about (so it can neither inline nor rename it), and is taken out again
+// afterwards; what is left of each call are exactly the parentheses.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { URL } from 'node:url';
 import { minify } from 'terser';
 
+const MARK = '__AURORA_EAGER__';
+const count = (text, part) => text.split(part).length - 1;
+
 const source = readFileSync(new URL('../index.js', import.meta.url), 'utf8');
-const { code } = await minify(source, {
+const marked = count(source, 'eager(function');
+const { code: minified } = await minify(source.replaceAll('eager(function', `${MARK}(function`), {
   module: true,
   compress: true,
   mangle: true,
   format: { comments: false },
 });
+const code = minified.replaceAll(`${MARK}(function`, '(function');
+if (count(minified, `${MARK}(function`) !== marked || code.includes(MARK) || marked === 0) {
+  throw new Error(
+    `build: ${marked} functions are marked with eager() in index.js, but ` +
+      `${count(minified, `${MARK}(function`)} markers came out of the minifier in a usable form`
+  );
+}
 
 mkdirSync(new URL('../dist/', import.meta.url), { recursive: true });
 writeFileSync(new URL('../dist/index.js', import.meta.url), `${code}\n`);
-console.log(`dist/index.js: ${code.length + 1} bytes (index.js: ${source.length} bytes)`);
+console.log(
+  `dist/index.js: ${code.length + 1} bytes (index.js: ${source.length} bytes), ` +
+    `${marked} functions compiled with the module`
+);
