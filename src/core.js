@@ -834,6 +834,33 @@ const LAZY_COLORS = {
 };
 
 const STYLES_CACHE = new Map();
+const STYLE_NAMES = Object.keys(LAZY_COLORS);
+
+// Chain getters (`aurora.red.bold`) live on three shared prototypes instead of 80+ accessors
+// defined on every function. Per-function accessors pushed each formatter into V8's slow
+// dictionary mode, making every chain lookup a hash lookup. A resolved chain is still cached as
+// an own (fast) data property on first access.
+const SINGLE_PROTO = Object.create(Function.prototype);
+const CHAIN2_PROTO = Object.create(Function.prototype);
+const CHAINN_PROTO = Object.create(Function.prototype);
+
+function defineChainGetters(proto, build) {
+  for (const name of STYLE_NAMES) {
+    Object.defineProperty(proto, name, {
+      get() {
+        const chain = build(this, name);
+        cacheProperty(this, name, chain);
+        return chain;
+      },
+      configurable: true,
+    });
+  }
+}
+
+function setChainState(fn, key, value, proto) {
+  Object.defineProperty(fn, key, { value, enumerable: false });
+  return Object.setPrototypeOf(fn, proto);
+}
 
 function createNewLazyChain(styles = []) {
   const openCombined = styles.map(s => s.open).join('');
@@ -875,47 +902,76 @@ function createNewLazyChain(styles = []) {
     return result;
   };
 
-  const styleProps = {};
-  const styleNames = Object.keys(LAZY_COLORS);
-
-  for (let i = 0; i < styleNames.length; i++) {
-    const name = styleNames[i];
-    const style = LAZY_COLORS[name];
-
-    styleProps[name] = {
-      get() {
-        // Use cache for common combinations
-        const newStyles = [...styles, style];
-        const cacheKey = newStyles.map(s => s.open).join(',');
-
-        if (newStyles.length <= 3 && STYLES_CACHE.has(cacheKey)) {
-          const cached = STYLES_CACHE.get(cacheKey);
-          // Apply property caching technique from eager branch
-          cacheProperty(this, name, cached);
-          return cached;
-        }
-
-        const newChain = createNewLazyChain(newStyles);
-
-        // Cache short chains
-        if (newStyles.length <= 3) {
-          STYLES_CACHE.set(cacheKey, newChain);
-        }
-
-        cacheProperty(this, name, newChain);
-
-        return newChain;
-      },
-      enumerable: true,
-      configurable: true, // Must be configurable to allow defineProperty caching
-    };
-  }
-
-  return Object.defineProperties(chainFunction, styleProps);
+  return setChainState(chainFunction, '_styles', styles, CHAINN_PROTO);
 }
 
+defineChainGetters(CHAINN_PROTO, (parent, name) => {
+  // Use cache for common combinations
+  const newStyles = [...parent._styles, LAZY_COLORS[name]];
+  const cacheKey = newStyles.map(s => s.open).join(',');
+  if (newStyles.length <= 3 && STYLES_CACHE.has(cacheKey)) return STYLES_CACHE.get(cacheKey);
+
+  const newChain = createNewLazyChain(newStyles);
+  if (newStyles.length <= 3) STYLES_CACHE.set(cacheKey, newChain);
+  return newChain;
+});
+
+// Optimized chain for exactly 2 styles
+function createChain2(style1, style2) {
+  const openCombined = style1.open + style2.open;
+  const closeCombined = style2.close + style1.close;
+
+  const chainFunction = function (input) {
+    if (isLazyString(input)) {
+      // Handle lazy strings with AST building
+      let result = input._root;
+      result = createLazyNode('wrap', {
+        style: makeStyle(style1.open, style1.close),
+        child: result,
+      });
+      result = createLazyNode('wrap', {
+        style: makeStyle(style2.open, style2.close),
+        child: result,
+      });
+      return createLazyString(result);
+    }
+
+    // Ultra-fast string coercion: avoid template literal overhead
+    const str = typeof input === 'string' ? input : String(input);
+    if (str.length === 0) return '';
+
+    // Bitwise ANSI check: ~ operator for micro-optimization
+    const hasAnsi = ~str.indexOf('\x1b');
+    if (!hasAnsi && style1.close !== style2.close) {
+      // Fast path: no ANSI codes and no style conflicts
+      return openCombined + str + closeCombined;
+    }
+
+    // Nested/conflict path: use formatter for correctness
+    // Apply in reverse order: style2 (innermost), then style1 (outermost)
+    let result = replaceStyles(str, style2.open, style2.close, style2.replace);
+    result = replaceStyles(result, style1.open, style1.close, style1.replace);
+    return result;
+  };
+
+  return setChainState(chainFunction, '_styles', [style1, style2], CHAIN2_PROTO);
+}
+
+defineChainGetters(CHAIN2_PROTO, (parent, name) =>
+  createNewLazyChain([...parent._styles, LAZY_COLORS[name]])
+);
+
+defineChainGetters(SINGLE_PROTO, (parent, name) => {
+  const newStyles = [parent._style, LAZY_COLORS[name]];
+  const cacheKey = newStyles.map(s => s.open).join(',');
+  // Check cache first for common 2-style combinations
+  if (STYLES_CACHE.has(cacheKey)) return STYLES_CACHE.get(cacheKey);
+  const chain = createChain2(newStyles[0], newStyles[1]);
+  STYLES_CACHE.set(cacheKey, chain);
+  return chain;
+});
+
 function makeLazyFormatter(open, close) {
-  // console.log('makeLazyFormatter: ', open, close);
   const styleName = Object.keys(LAZY_COLORS).find(key => LAZY_COLORS[key].open === open);
   const replace = styleName ? LAZY_COLORS[styleName].replace : open;
 
@@ -941,98 +997,7 @@ function makeLazyFormatter(open, close) {
 
   // Use pre-computed style for chaining
   const style = styleName ? LAZY_COLORS[styleName] : { open, close };
-
-  // Add chainable properties using optimized Strategy Pattern (lazy getters)
-  const styleNames = Object.keys(LAZY_COLORS);
-  for (let i = 0; i < styleNames.length; i++) {
-    const name = styleNames[i];
-    //console.log('styleName: ', name);
-    Object.defineProperty(fastFormatter, name, {
-      get() {
-        // Create optimized 2-style chain directly
-        const newStyles = [style, LAZY_COLORS[name]];
-        const cacheKey = newStyles.map(s => s.open).join(',');
-
-        // Check cache first for common 2-style combinations
-        if (STYLES_CACHE.has(cacheKey)) {
-          const cached = STYLES_CACHE.get(cacheKey);
-          // Apply property caching technique from eager branch
-          cacheProperty(this, name, cached);
-          return cached;
-        }
-
-        // Create optimized chain for exactly 2 styles - direct approach like eager branch
-        const style1 = newStyles[0];
-        const style2 = newStyles[1];
-        const openCombined = style1.open + style2.open;
-        const closeCombined = style2.close + style1.close;
-
-        const chainFunction = function (input) {
-          if (isLazyString(input)) {
-            // Handle lazy strings with AST building
-            let result = input._root;
-            result = createLazyNode('wrap', {
-              style: makeStyle(style1.open, style1.close),
-              child: result,
-            });
-            result = createLazyNode('wrap', {
-              style: makeStyle(style2.open, style2.close),
-              child: result,
-            });
-            return createLazyString(result);
-          }
-
-          // Ultra-fast string coercion: avoid template literal overhead
-          const str = typeof input === 'string' ? input : String(input);
-          if (str.length === 0) return '';
-
-          // Bitwise ANSI check: ~ operator for micro-optimization
-          const hasAnsi = ~str.indexOf('\x1b');
-          if (!hasAnsi && style1.close !== style2.close) {
-            // Fast path: no ANSI codes and no style conflicts
-            return openCombined + str + closeCombined;
-          }
-
-          // Nested/conflict path: use formatter for correctness
-          // Apply in reverse order: style2 (innermost), then style1 (outermost)
-          // Use pre-computed replace values (no runtime fallback needed)
-          let result = replaceStyles(str, style2.open, style2.close, style2.replace);
-          result = replaceStyles(result, style1.open, style1.close, style1.replace);
-          return result;
-        };
-
-        // Add further chaining capabilities with property caching
-        const chainStyleProps = {};
-        for (let j = 0; j < styleNames.length; j++) {
-          const nextName = styleNames[j];
-          chainStyleProps[nextName] = {
-            get() {
-              const result = createNewLazyChain([...newStyles, LAZY_COLORS[nextName]]);
-              // Apply property caching technique
-              cacheProperty(this, nextName, result);
-              return result;
-            },
-            enumerable: true,
-            configurable: true, // Must be configurable for property caching
-          };
-        }
-
-        const optimizedChain = Object.defineProperties(chainFunction, chainStyleProps);
-
-        // Cache this 2-style combination
-        STYLES_CACHE.set(cacheKey, optimizedChain);
-
-        // Apply property caching technique to main property
-        cacheProperty(this, name, optimizedChain);
-
-        return optimizedChain;
-      },
-      enumerable: true,
-      configurable: true, // Must be configurable for property caching
-    });
-  }
-
-  return fastFormatter;
+  return setChainState(fastFormatter, '_style', style, SINGLE_PROTO);
 }
 
 class Instance {
