@@ -554,25 +554,20 @@ function setUpStandaloneHelpers() {
 // making every chain lookup a hash lookup. A resolved chain is still cached as an own (fast) data
 // property on first access.
 const FORMATTER_PROTO = Object.create(Function.prototype);
-const STYLES_CACHE = new Map();
-
-function setChainState(fn, key, value) {
-  Object.defineProperty(fn, key, { value, enumerable: false });
-  return Object.setPrototypeOf(fn, FORMATTER_PROTO);
-}
 
 // Text that is already styled, chain without two styles sharing a close code: every style looks
 // for its own close code in the text and re-opens after it, then the text is wrapped ONCE.
 // Applying the styles one after the other (wrap, search the wrapped text, wrap again, ...) gives
 // the same string but copies the text for every style.
-function restyleChain(str, order, starts, open, close) {
+function restyleChain(str, plan) {
+  const { order, starts } = plan;
   let body = str;
   for (let i = 0; i < order.length; i++) {
     const style = order[i];
     const at = body.indexOf(style.close, starts[i]);
     if (at !== -1) body = replaceClose(body, style.close, style.replace, at);
   }
-  return open + body + close;
+  return plan.open + body + plan.close;
 }
 
 // Styles that share a close code (bold.dim, red.blue) affect each other's codes, so they are
@@ -586,66 +581,83 @@ function restyleOneByOne(str, order) {
   return result;
 }
 
-// One formatter for every chain. Everything that depends only on the styles is worked out here,
-// once; a call with plain text (the usual case) is one ESC scan and one concatenation.
-function createChain(styles) {
+// What a chain needs to know to style text that is already styled.
+function planStyledChain(styles) {
   const count = styles.length;
-  // The order in which the styles wrap text that is already styled, innermost first. Two styles
-  // nest like the chain reads (red.bold = red around bold). Longer chains have always nested the
-  // other way round for styled text; that is kept, so that their output stays the same.
+  // The order in which the styles wrap the text, innermost first. Two styles nest like the chain
+  // reads (red.bold = red around bold). Longer chains have always nested the other way round for
+  // styled text; that is kept, so that their output stays the same.
   const order = count === 2 ? [styles[1], styles[0]] : styles;
-  const distinct = new Set(styles.map(s => s.close)).size === count;
-
-  // The codes are joined, not added up with +: a + chain leaves a rope (a tree of string pieces)
-  // behind, and every string built from it would have to walk that tree again when it is written.
-  const plainOpen = styles.map(s => s.open).join('');
-  // Two styles with one close code: the inner close also closes the outer style, which therefore
-  // re-opens before it closes (what nesting the two calls gives)
-  const closesOuterLast = styles.map(s => s.close).reverse();
-  const plainClose =
-    count === 2 && !distinct ? styles[0].replace + styles[0].close : closesOuterLast.join('');
-
-  // For styled text: the codes around the text, and where each style starts looking for its
-  // close code. A style applied on its own skips as many characters as its open code is long;
-  // inside a chain the open codes of the styles within it count towards that.
-  const styledOpen = order
-    .map(s => s.open)
-    .reverse()
-    .join('');
-  const styledClose = order.map(s => s.close).join('');
+  // The codes around the text, and where each style starts looking for its close code. A style
+  // applied on its own skips as many characters as its open code is long; inside a chain the
+  // open codes of the styles within it count towards that.
   let innerOpens = 0;
   const starts = order.map(style => {
     const start = Math.max(0, style.open.length - innerOpens);
     innerOpens += style.open.length;
     return start;
   });
+  return {
+    order,
+    starts,
+    distinct: new Set(styles.map(s => s.close)).size === count,
+    open: order
+      .map(s => s.open)
+      .reverse()
+      .join(''),
+    close: order.map(s => s.close).join(''),
+  };
+}
 
+// One formatter for every chain. A call with plain text (the usual case) is one ESC scan and one
+// concatenation with two codes that are put together here, once.
+//
+// Creating a chain is start-up cost for a short-lived program (every `aurora.red.bold` it uses
+// is created once per run, in code that has not been compiled yet), so this function does as
+// little as it can and calls nothing: the plan for styled text is made when styled text arrives.
+function createChain(styles) {
+  const count = styles.length;
+  let open;
+  let close;
+  if (count === 2 && styles[0].close !== styles[1].close) {
+    // Two short codes: + gives a flat string here (below V8's 13-character rope threshold)
+    open = styles[0].open + styles[1].open;
+    close = styles[1].close + styles[0].close;
+  } else {
+    // Longer codes are joined, not added up with +: a + chain leaves a rope (a tree of string
+    // pieces) behind, and every string built from it would walk that tree again when written.
+    const opens = [];
+    const closes = [];
+    for (let i = 0; i < count; i++) {
+      opens.push(styles[i].open);
+      closes.push(styles[count - 1 - i].close);
+    }
+    open = opens.join('');
+    // Two styles with one close code: the inner close also closes the outer style, which
+    // therefore re-opens before it closes (what nesting the two calls gives)
+    close = count === 2 ? [styles[0].replace, styles[0].close].join('') : closes.join('');
+  }
+  // The formatter must close over constants: V8 builds the codes into the compiled call only when
+  // it knows they never change. With the `let` variables above every chain call was 5% slower
+  // (18% for a bare three-style chain).
+  const plainOpen = open;
+  const plainClose = close;
+
+  let plan;
   const chainFunction = function (input) {
     const str = typeof input === 'string' ? input : String(input);
     if (str.length === 0) return '';
     if (str.indexOf('\x1b') === -1) return plainOpen + str + plainClose;
-    return distinct
-      ? restyleChain(str, order, starts, styledOpen, styledClose)
-      : restyleOneByOne(str, order);
+    if (plan === undefined) plan = planStyledChain(styles);
+    return plan.distinct ? restyleChain(str, plan) : restyleOneByOne(str, plan.order);
   };
 
-  return setChainState(chainFunction, '_styles', styles);
+  chainFunction._styles = styles;
+  return Object.setPrototypeOf(chainFunction, FORMATTER_PROTO);
 }
 
-// `parent.name`: a single formatter (it has _style) becomes a two-style chain, which is shared by
-// the aliases of both styles; a chain (it has _styles) grows by one style.
-function extendChain(parent, name) {
-  const style = STYLES[name];
-  if (parent._style === undefined) return createChain([...parent._styles, style]);
-
-  const cacheKey = `${parent._style.open},${style.open}`;
-  let chain = STYLES_CACHE.get(cacheKey);
-  if (chain === undefined) {
-    chain = createChain([parent._style, style]);
-    STYLES_CACHE.set(cacheKey, chain);
-  }
-  return chain;
-}
+// The descriptor that caches a resolved chain on its parent; reused for every chain
+const CACHED_CHAIN = { value: undefined, writable: false, enumerable: false, configurable: false };
 
 // Every single-style formatter comes from this one closure factory (instead of one
 // `new Function` script per style), so all of them share one compiled function: the module loads
@@ -675,16 +687,23 @@ function colorFormatters() {
 
   FORMATTER_ENTRIES = [];
   for (const name of STYLE_NAMES) {
+    const style = STYLES[name];
     Object.defineProperty(FORMATTER_PROTO, name, {
+      // `parent.name`: a single formatter (it has _style) starts a chain of two styles, a chain
+      // (it has _styles) grows by one
       get() {
-        const chain = extendChain(this, name);
-        cacheProperty(this, name, chain);
+        const single = this._style;
+        const chain = createChain(
+          single === undefined ? this._styles.concat(style) : [single, style]
+        );
+        CACHED_CHAIN.value = chain;
+        Object.defineProperty(this, name, CACHED_CHAIN);
+        CACHED_CHAIN.value = undefined;
         return chain;
       },
       configurable: true,
     });
 
-    const style = STYLES[name];
     const formatter = createFormatter(style.open, style.close, style.replace);
 
     // Ensure consistent hidden class by adding identical properties in same order
