@@ -8,7 +8,10 @@
 // Reported numbers are the median and the 95th percentile over all runs; libraries run in a new
 // random order each round.
 import { execFileSync } from 'node:child_process';
-import { COMPETITORS, resolveLib } from './libs.js';
+import { copyFileSync, mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { COMPETITORS, resolveLib, ROOT } from './libs.js';
 
 const args = Object.fromEntries(
   process.argv.slice(2).map(a => {
@@ -18,7 +21,21 @@ const args = Object.fromEntries(
 );
 const libNames = args.libs ? String(args.libs).split(',') : ['aurora', ...COMPETITORS.slice(0, 5)];
 const runs = Number(args.runs ?? 40);
-const specs = Object.fromEntries(libNames.map(n => [n, resolveLib(n)]));
+
+// The working tree is imported from a copy, not from ./index.js: the same file imports about
+// 0.1 ms slower once its path is longer than roughly 80 characters (measured with identical
+// copies in directories of different name lengths), and the paths of extracted refs and of
+// packages in node_modules are that long. The copy sits next to the extracted refs, in a
+// directory whose name is as long as theirs, so that all versions compare like for like.
+function snapshotWorkingTree() {
+  const dir = join(ROOT, '.bench-cache', 'worktree-current');
+  mkdirSync(dir, { recursive: true });
+  for (const file of ['index.js', 'package.json']) copyFileSync(join(ROOT, file), join(dir, file));
+  return { name: 'aurora', url: pathToFileURL(join(dir, 'index.js')).href, kind: 'default' };
+}
+const specs = Object.fromEntries(
+  libNames.map(n => [n, n === 'aurora' ? snapshotWorkingTree() : resolveLib(n)])
+);
 
 const script = spec => `
 process.stdout; process.stderr;

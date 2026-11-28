@@ -159,3 +159,6 @@ performance-data/
 # Test coverage reports
 coverage/
 .nyc_output/
+
+# Older versions of the library extracted by the benchmarks (git:<ref>)
+.bench-cache/

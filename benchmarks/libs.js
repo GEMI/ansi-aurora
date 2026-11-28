@@ -2,12 +2,11 @@
 //
 // Library names accepted everywhere (--libs, --ref):
 //   aurora          the working tree (./index.js)
-//   git:<ref>       ansi-aurora at a git ref (e.g. git:HEAD, git:master), extracted to a temp dir
+//   git:<ref>       ansi-aurora at a git ref (e.g. git:HEAD, git:master), extracted to .bench-cache/
 //   dir:<path>      ansi-aurora from another checkout/copy (<path>/index.js)
 //   <npm package>   a competitor from node_modules (picocolors, chalk, ...)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -33,7 +32,9 @@ function extractGitRef(ref) {
     cwd: ROOT,
     encoding: 'utf8',
   }).trim();
-  const dir = join(tmpdir(), `ansi-aurora-ref-${sha.slice(0, 12)}`);
+  // Extracted next to the working-tree snapshot that import-time.js takes (see there): import
+  // time depends on how long the module's path is, so versions must live at paths of one length.
+  const dir = join(ROOT, '.bench-cache', `ref-${sha.slice(0, 12)}`);
   if (!existsSync(join(dir, 'index.js'))) {
     mkdirSync(dir, { recursive: true });
     // package.json is needed so the extracted .js files are treated as ES modules; src/ only
