@@ -725,8 +725,14 @@ function colorFormatters() {
 // Colors disabled: every style is this one function. It returns a plain string, exactly the
 // enabled output without ANSI codes (previously a lazy object, which broke .length/.padEnd), and
 // every chained style resolves back to it, so aurora.red.bold(x) is a single call.
+// A string is handed back as it is: converting it with a template literal alone made every call
+// go through V8's generic to-string routine, strings included. The `+ ''` changes nothing in the
+// result but tells the compiler that this branch returns a string too; without it the caller
+// converts the result once more when it lands in a template literal (measured: lines built with
+// template literals 3-6% slower than before instead of 10% faster).
 function NOOP_FORMATTER(input) {
-  return `${input}`;
+  // eslint-disable-next-line prefer-template -- a template literal here is the generic routine again
+  return typeof input === 'string' ? input + '' : `${input}`;
 }
 
 let NOOP_ENTRIES;
