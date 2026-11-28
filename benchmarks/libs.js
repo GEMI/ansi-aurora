@@ -36,10 +36,16 @@ function extractGitRef(ref) {
   const dir = join(tmpdir(), `ansi-aurora-ref-${sha.slice(0, 12)}`);
   if (!existsSync(join(dir, 'index.js'))) {
     mkdirSync(dir, { recursive: true });
-    // package.json is needed so the extracted .js files are treated as ES modules
-    const tar = execFileSync('git', ['archive', sha, 'index.js', 'package.json', 'src'], {
-      cwd: ROOT,
-    });
+    // package.json is needed so the extracted .js files are treated as ES modules; src/ only
+    // exists in refs from before the library became a single module
+    const paths = execFileSync(
+      'git',
+      ['ls-tree', '--name-only', sha, 'index.js', 'package.json', 'src'],
+      { cwd: ROOT, encoding: 'utf8' }
+    )
+      .split('\n')
+      .filter(Boolean);
+    const tar = execFileSync('git', ['archive', sha, ...paths], { cwd: ROOT });
     execFileSync('tar', ['-x', '-C', dir], { input: tar });
   }
   return dir;
