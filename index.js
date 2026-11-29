@@ -1105,28 +1105,59 @@ export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
 // Everything written through one writer stays in order. Text written to the same stream directly
 // (console.log, stream.write) while lines are still collected comes out before them: call
 // flush() first when mixing the two.
+// A writer hands over what it still holds when the process exits (process.exit() right after a
+// write would otherwise drop it). All writers share ONE 'exit' listener, and a writer is on its
+// list only while it holds text: a listener per writer made Node warn about a leak at the
+// eleventh writer and kept every writer alive for good.
+let heldAtExit;
+const exitList = () => {
+  if (heldAtExit === undefined) {
+    heldAtExit = new Set();
+    if (typeof p.on === 'function') {
+      p.on('exit', () => {
+        for (const flush of [...heldAtExit]) flush();
+      });
+    }
+  }
+  return heldAtExit;
+};
+const ignoreError = () => {};
+
 export function createWriter(stream = p.stdout, options = {}) {
   const size = options.size ?? 16384;
+  const held = exitList();
   let pending = '';
   let scheduled = false;
 
+  // A stream that fails (the reader of a pipe went away: `app | head`) emits 'error', and an
+  // 'error' nobody listens for ends the program. Like console.log, the writer does not let one
+  // of its writes do that: it takes the error that write caused, unless the program listens for
+  // the errors of the stream itself. (The stream calls back before it emits the error.)
+  const canListen = typeof stream.once === 'function' && typeof stream.listenerCount === 'function';
+  const written = error => {
+    if (error && canListen && stream.listenerCount('error') === 0)
+      stream.once('error', ignoreError);
+  };
+
   const flush = () => {
-    scheduled = false;
+    if (scheduled) {
+      scheduled = false;
+      held.delete(flush);
+    }
     if (pending.length === 0) return;
     const text = pending;
     pending = '';
-    stream.write(text);
+    stream.write(text, written);
   };
   const write = text => {
     pending += text;
     if (pending.length >= size) flush();
     else if (!scheduled) {
       scheduled = true;
+      held.add(flush);
       queueMicrotask(flush);
     }
   };
-  // process.exit() right after a write would otherwise drop what is still collected
-  if (typeof p.on === 'function') p.on('exit', flush);
 
   return { write, line: (text = '') => write(`${text}\n`), flush };
 }

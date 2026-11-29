@@ -1,5 +1,6 @@
 // test-suite.js - Explicit test cases for maximum readability
 import { execFileSync } from 'node:child_process';
+import { Writable } from 'node:stream';
 import { pathToFileURL, URL } from 'node:url';
 
 // The tests compare exact escape codes, so the color level must not depend on where they run
@@ -1332,6 +1333,42 @@ class WriterTests {
     out.line('next');
     await Promise.resolve();
     runner.assertEqual(chunks.join('|'), 'first\n\n42\n|next\n', 'and again for the next batch');
+
+    // Many writers: one shared 'exit' listener (Node warns about a leak from the eleventh on)
+    const listeners = process.listenerCount('exit');
+    for (let i = 0; i < 15; i++) createWriter({ write() {} }).line('x');
+    runner.assertEqual(process.listenerCount('exit'), listeners, 'writers share one exit listener');
+
+    // A stream that fails does not end the program from inside a write (like console.log) ...
+    const nextTurn = () => new Promise(resolve => setImmediate(resolve));
+    const failing = message =>
+      new Writable({
+        write(chunk, encoding, done) {
+          done(new Error(message));
+        },
+      });
+    const broken = failing('the reader went away');
+    const toBroken = createWriter(broken);
+    toBroken.line('lost');
+    toBroken.flush();
+    await nextTurn();
+    runner.assertEqual(broken.destroyed, true, 'a failed write does not end the program');
+    toBroken.line('lost too');
+    toBroken.flush();
+    await nextTurn();
+    runner.assertEqual(broken.destroyed, true, 'nor does a write after the stream has failed');
+
+    // ... and a program that listens for the errors of its stream still gets them
+    let seen;
+    const watched = failing('disk full');
+    watched.on('error', error => {
+      seen = error.message;
+    });
+    const toWatched = createWriter(watched);
+    toWatched.line('x');
+    toWatched.flush();
+    await nextTurn();
+    runner.assertEqual(seen, 'disk full', 'stream errors reach a listener of the program');
   }
 }
 
