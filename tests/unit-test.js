@@ -1,5 +1,6 @@
 // test-suite.js - Explicit test cases for maximum readability
-import { pathToFileURL } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { pathToFileURL, URL } from 'node:url';
 
 // The tests compare exact escape codes, so the color level must not depend on where they run
 // (a terminal, a pipe, a CI job): it is fixed before the library is imported. Tests of the
@@ -1039,9 +1040,106 @@ class StreamInstanceTests {
     process.env.FORCE_COLOR = '3';
 
     runner.assertEqual(a0.level, 0, 'stream depth 0 => level 0');
-    runner.assertEqual(a1.level, 1, 'stream depth 1 => level 1');
+    runner.assertEqual(a1.level, 0, 'stream depth 1 (two colors) => level 0');
     runner.assertEqual(a2.level, 2, 'stream depth 8 => level 2');
     runner.assertEqual(a3.level, 3, 'stream depth 24 => level 3');
+  }
+}
+
+// Which level an instance gets from the environment, the stream and the command line
+class ColorDetectionTests {
+  static run(runner) {
+    console.log('\n🔎 Testing color detection:');
+
+    const KEYS = ['FORCE_COLOR', 'NO_COLOR', 'COLORTERM', 'TERM'];
+    const restore = Object.fromEntries(KEYS.map(key => [key, process.env[key]]));
+    const withEnv = (vars, fn) => {
+      for (const key of KEYS) {
+        if (vars[key] === undefined) delete process.env[key];
+        else process.env[key] = vars[key];
+      }
+      return fn();
+    };
+    const levelFor = (vars, arg) => withEnv(vars, () => createAnsiAuroraLazy(arg).level);
+    const pipe = { stream: { isTTY: false } };
+    const terminal = { stream: { isTTY: true } };
+    const rich = { COLORTERM: 'truecolor', TERM: 'xterm-256color' };
+
+    // Output that does not go to a terminal stays plain, whatever the terminal could show
+    runner.assertEqual(levelFor(rich, pipe), 0, 'a pipe gets no colors in a truecolor terminal');
+    runner.assertEqual(levelFor({ TERM: 'xterm-256color' }, pipe), 0, 'a pipe gets no colors');
+    runner.assertEqual(
+      levelFor({ ...rich, FORCE_COLOR: '3' }, pipe),
+      3,
+      'FORCE_COLOR colors a pipe'
+    );
+
+    runner.assertEqual(levelFor(rich, terminal), 3, 'terminal with COLORTERM=truecolor => 3');
+    runner.assertEqual(levelFor({ TERM: 'xterm-256color' }, terminal), 2, 'terminal, 256 => 2');
+    runner.assertEqual(levelFor({ TERM: 'xterm' }, terminal), 1, 'terminal, plain TERM => 1');
+    runner.assertEqual(levelFor({ TERM: 'dumb' }, terminal), 0, 'dumb terminal => 0');
+    const depth4 = { stream: { getColorDepth: () => 4 } };
+    runner.assertEqual(levelFor({}, depth4), 1, 'stream depth 4 (16 colors) => level 1');
+
+    runner.assertEqual(levelFor({ FORCE_COLOR: 'false' }, terminal), 0, 'FORCE_COLOR=false => 0');
+    runner.assertEqual(levelFor({ FORCE_COLOR: '0' }, terminal), 0, 'FORCE_COLOR=0 => 0');
+    runner.assertEqual(levelFor({ FORCE_COLOR: 'true' }, pipe), 1, 'FORCE_COLOR=true => 1');
+    runner.assertEqual(levelFor({ FORCE_COLOR: '2' }, pipe), 2, 'FORCE_COLOR=2 => 2');
+    runner.assertEqual(
+      levelFor({ FORCE_COLOR: '3', NO_COLOR: '1' }, terminal),
+      0,
+      'NO_COLOR wins over FORCE_COLOR'
+    );
+    runner.assertEqual(
+      levelFor({ ...rich, NO_COLOR: '' }, terminal),
+      3,
+      'an empty NO_COLOR is not set'
+    );
+
+    // true and false as the argument decide whatever is detected
+    runner.assertEqual(levelFor({}, true), 1, 'createAnsiAuroraLazy(true) colors a pipe');
+    runner.assertEqual(levelFor(rich, true), 3, 'createAnsiAuroraLazy(true) uses what TERM says');
+    runner.assertEqual(
+      levelFor({ NO_COLOR: '1' }, true),
+      1,
+      'createAnsiAuroraLazy(true) with NO_COLOR'
+    );
+    runner.assertEqual(
+      levelFor({ FORCE_COLOR: '3' }, false),
+      0,
+      'createAnsiAuroraLazy(false) with FORCE_COLOR'
+    );
+
+    // The default instance and the command line flags are fixed when the library is imported:
+    // a fresh process each, with its output in a pipe
+    const library = new URL('../index.js', import.meta.url).href;
+    const script = `const m = await import(${JSON.stringify(library)});
+      process.stdout.write(m.default.level + m.default.red('x') + m.hex('#ff0000')('y'));`;
+    const run = (vars, ...flags) =>
+      withEnv(vars, () =>
+        execFileSync(process.execPath, ['--input-type=module', '-e', script, '--', ...flags], {
+          encoding: 'utf8',
+        })
+      );
+    const RED_X = '\u001b[31mx\u001b[39m';
+    runner.assertEqual(run(rich), '0xy', 'piped process: plain text');
+    runner.assertEqual(run({ ...rich, FORCE_COLOR: 'false' }), '0xy', 'piped, FORCE_COLOR=false');
+    runner.assertEqual(
+      run(rich, '--color'),
+      `3${RED_X}\u001b[38;2;255;0;0my\u001b[39m`,
+      '--color switches colors on, as rich as the terminal'
+    );
+    runner.assertEqual(run({ TERM: 'dumb' }, '--color').slice(0, 1), '1', '--color is at least 1');
+    runner.assertEqual(run({}, '--color=256').slice(0, 1), '2', '--color=256 => 2');
+    runner.assertEqual(run({}, '--color=16m').slice(0, 1), '3', '--color=16m => 3');
+    runner.assertEqual(run({ FORCE_COLOR: '3' }, '--no-color'), '0xy', '--no-color => 0');
+    runner.assertEqual(
+      run({ FORCE_COLOR: '1' }, '--color=16m').slice(0, 1),
+      '1',
+      'FORCE_COLOR over flags'
+    );
+
+    withEnv(restore, () => {});
   }
 }
 
@@ -1204,6 +1302,7 @@ async function runAllTests() {
   AnsiAuroraLazyAPITests.run(runner);
   ColorLevelTests.run(runner);
   StreamInstanceTests.run(runner);
+  ColorDetectionTests.run(runner);
   CompileTests.run(runner);
   StandaloneHelperTests.run(runner);
   await WriterTests.run(runner);

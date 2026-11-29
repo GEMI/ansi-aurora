@@ -232,54 +232,68 @@ const p = typeof process !== 'undefined' ? process : {};
 const argv = p.argv || [];
 const env = p.env || {};
 
-const isColorSupported =
-  !(!!env.NO_COLOR || argv.includes('--no-color')) &&
-  (!!env.FORCE_COLOR ||
-    argv.includes('--color') ||
-    p.platform === 'win32' ||
-    ((p.stdout || {}).isTTY && env.TERM !== 'dumb') ||
-    !!env.CI);
+// --no-color, --color, --color=256 and --color=16m on the command line of the program. The
+// arguments of a process do not change, so they are looked at once (-1: none of them).
+const FLAG_LEVEL = argv.includes('--no-color')
+  ? 0
+  : argv.includes('--color=16m')
+    ? 3
+    : argv.includes('--color=256')
+      ? 2
+      : argv.includes('--color')
+        ? 1
+        : -1;
 
-// NO_COLOR / --no-color / FORCE_COLOR decide before anything is detected; undefined = not forced
+// What the environment says about the terminal the program was started from. Only asked once it
+// is known that the output goes to a terminal, or that colors are wanted regardless.
+const terminalColorLevel = eager(function terminalColorLevel() {
+  const term = env.TERM || '';
+  if (term === 'dumb') return 0;
+  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
+  return /256(color)?/i.test(term) ? 2 : 1;
+});
+
+// What the user asked for decides before anything is detected (undefined: nothing was asked for).
+// NO_COLOR and --no-color switch colors off; FORCE_COLOR and the --color flags switch them on,
+// also where the output is not a terminal.
 const forcedColorLevel = eager(function forcedColorLevel() {
+  if (env.NO_COLOR || FLAG_LEVEL === 0) return 0;
   const force = env.FORCE_COLOR;
-  if (env.NO_COLOR || argv.includes('--no-color')) return 0;
-  if (typeof force !== 'undefined') {
+  if (force !== undefined) {
     if (force === '' || force === 'true') return 1;
+    if (force === 'false') return 0;
     const n = Number(force);
     if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
   }
+  if (FLAG_LEVEL > 1) return FLAG_LEVEL;
+  // A bare --color: on, as rich as the terminal seems to be
+  if (FLAG_LEVEL === 1) return terminalColorLevel() || 1;
   return undefined;
 });
 
-// What the environment says about the terminal (0 = nothing: fall back to "is it a TTY?")
-const envColorLevel = eager(function envColorLevel() {
-  if (env.COLORTERM && /^(truecolor|24bit)$/i.test(env.COLORTERM)) return 3;
-  if (/256(color)?/i.test(env.TERM || '')) return 2;
-  return p.platform === 'win32' ? 1 : 0;
-});
-
+// Colors only go to a terminal. Output that is piped into another program or redirected to a
+// file stays plain text, whatever the environment says about the terminal the program was
+// started from (COLORTERM and TERM are set there too).
 const detectColorLevel = eager(function detectColorLevel() {
   const forced = forcedColorLevel();
   if (forced !== undefined) return forced;
   // process.stdout is only touched when nothing else decides: creating the stream is not free
-  return envColorLevel() || ((p.stdout || {}).isTTY ? 1 : 0);
+  return (p.stdout || {}).isTTY ? terminalColorLevel() : 0;
 });
 
 const detectColorLevelForStream = eager(function detectColorLevelForStream(stream) {
   const forced = forcedColorLevel();
   if (forced !== undefined) return forced;
-  // Prefer Node stream getColorDepth if available
-  try {
-    const depth = typeof stream?.getColorDepth === 'function' ? stream.getColorDepth() : undefined;
-    if (typeof depth === 'number') {
-      if (depth >= 24) return 3;
-      if (depth >= 8) return 2;
-      if (depth >= 1) return 1;
-      return 0;
-    }
-  } catch {}
-  return envColorLevel() || (stream && stream.isTTY ? 1 : 0);
+  if (!stream) return 0;
+  // A terminal stream of Node knows how many colors it has: 1 bit is two colors (a monochrome
+  // or dumb terminal: no colors), 4 bits are the 16 basic ones
+  if (typeof stream.getColorDepth === 'function') {
+    try {
+      const depth = stream.getColorDepth();
+      if (typeof depth === 'number') return depth >= 24 ? 3 : depth >= 8 ? 2 : depth >= 4 ? 1 : 0;
+    } catch {}
+  }
+  return stream.isTTY ? terminalColorLevel() : 0;
 });
 
 const levelInfo = eager(function levelInfo(level) {
@@ -1024,19 +1038,20 @@ class Instance {
   }
 }
 
-export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg = isColorSupported) {
-  // Back-compat: accept boolean to force enable/disable, or options object
+export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
+  // An options object, or a boolean that switches colors on or off whatever is detected
   const options = typeof arg === 'object' && arg !== null ? arg : {};
-  const forceEnabled = typeof arg === 'boolean' ? arg : undefined;
 
-  // Determine level using the same precedence as createAurora
-  // 1) If explicitly disabled (forceEnabled === false) => 0
-  // 2) If options.level is a number => use it
-  // 3) If options.stream provided => detect from stream
-  // 4) Else => detect from process
+  // 1) false => 0
+  // 2) true => on: the detected level, or what the terminal seems to support (at least 1)
+  // 3) options.level is a number => that level
+  // 4) options.stream => detected for that stream
+  // 5) otherwise => detected for the process (stdout)
   let level;
-  if (forceEnabled === false) {
+  if (arg === false) {
     level = 0;
+  } else if (arg === true) {
+    level = detectColorLevel() || terminalColorLevel() || 1;
   } else if (typeof options.level === 'number') {
     level = options.level | 0;
   } else if (options.stream) {
