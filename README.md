@@ -7,21 +7,16 @@
 	<br>
 </h1>
 
-> Ultra-fast terminal string styling for Node.js
-
-[![npm version](https://img.shields.io/npm/v/ansi-aurora.svg?style=flat-square)](https://www.npmjs.com/package/ansi-aurora)
-[![Build Status](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)](https://github.com/ansi-aurora/ansi-aurora)
-[![Coverage Status](https://img.shields.io/badge/coverage-100%25-brightgreen?style=flat-square)](https://github.com/ansi-aurora/ansi-aurora)
+> Fast terminal string styling for Node.js, with a chainable API
 
 ## Highlights
 
-- **Fast** - The fastest chainable color library: 1.46x faster than chalk, on par with picocolors ([benchmarks](#performance))
-- **Zero dependencies** - Pure JavaScript implementation
-- **ESM ready** - Native ES modules support  
-- **TypeScript friendly** - Full type definitions included
-- **Chainable API** - Familiar chalk-like syntax
-- **Tree-shakeable** - Only import what you need
-- **Auto color detection** - Respects `NO_COLOR` and `FORCE_COLOR`
+- **Fast** - faster than every library it was measured against, chainable or not ([benchmarks](#performance))
+- **Chainable** - `aurora.red.bold.underline('text')`, the syntax known from chalk
+- **256 colors and truecolor** - `hex`, `rgb`, `hsl`, `hsv`, `hwb`, mapped down to what the terminal can show
+- **Knows when to stay plain** - no colors in pipes and files; respects `NO_COLOR` and `FORCE_COLOR`
+- **Zero dependencies**, one ES module, TypeScript definitions included
+- **Extras for hot paths** - [`compile()`](#auroracompilefn) for lines printed many times, [`createWriter()`](#createwriterstream-options) for many lines, an [ESLint rule](#prefer-chains-over-nested-calls) that turns nested calls into chains
 
 ## Install
 
@@ -29,124 +24,144 @@
 $ npm install ansi-aurora
 ```
 
+ansi-aurora is an ES module and needs Node.js 20 or later.
+
 ## Usage
-
-```js
-import aurora, { auroraStdout, auroraStderr } from 'ansi-aurora';
-
-console.log(aurora.blue('Hello world!'));
-```
-
-Aurora comes with an easy to use, chainable API where you can just chain the styles you want.
 
 ```js
 import aurora from 'ansi-aurora';
 
-const log = console.log;
+console.log(aurora.blue('Hello world!'));
 
-// Combine styled and normal strings
-log(aurora.blue('Hello') + ' World' + aurora.red('!'));
+// Styled and plain text side by side
+console.log(aurora.blue('Hello') + ' World' + aurora.red('!'));
 
-// Compose multiple styles using the chainable API
-log(aurora.blue.bold.underline('Hello world!'));
+// Several styles at once: chain them
+console.log(aurora.blue.bold.underline('Hello world!'));
+console.log(aurora.white.bgGreen('White text on a green background'));
 
-// Pass in multiple arguments
-log(aurora.blue('Hello', 'World!', 'Foo', 'bar', 'biz', 'baz'));
-
-// Nest styles  
-log(aurora.red('Hello', aurora.underline.bgBlue('world') + '!'));
-
-// Combine foreground and background colors
-log(aurora.white.bgGreen('White text on green background'));
-log(aurora.black.bgYellow('Black text on yellow background'));
-
-// Conditional support
-const log = aurora.supportsColor ? aurora.red : (text) => text;
-log('Hello world!');
+// Styles inside styles: the outer style continues after the inner one ends
+console.log(aurora.red(`Hello ${aurora.underline.bgBlue('world')}!`));
 ```
 
-Aurora can also be imported using require:
+A style takes **one** value and returns a string. A value that is not a string is converted with `String()`; an empty string stays empty. To style several values, put them into one string first (a template literal, as above).
+
+From CommonJS, use `import()`. On Node.js 22.12 and later `require()` works too, and the instance is the `default` property:
 
 ```js
-const aurora = require('ansi-aurora');
-
-console.log(aurora.red('Hello world!'));
+const { default: aurora } = require('ansi-aurora');
 ```
 
-## Best Practices
+## Styles
 
-### Combining Foreground and Background Colors
+### Modifiers
 
-When combining text and background colors, use the **chained syntax** for best terminal compatibility:
+- `reset` - reset all styling
+- `bold`
+- `dim`
+- `italic` _(not supported everywhere)_
+- `underline`
+- `blink` _(not supported everywhere)_
+- `reverse` (also `inverse`) - swap foreground and background
+- `hidden` - invisible text
+- `strikethrough` _(not supported everywhere)_
+
+### Colors
+
+`black`, `red`, `green`, `yellow`, `blue`, `magenta`, `cyan`, `white`, `gray` (also `grey`), and the bright variants `brightBlack`, `brightRed`, `brightGreen`, `brightYellow`, `brightBlue`, `brightMagenta`, `brightCyan`, `brightWhite` (also written `redBright` and so on).
+
+### Background colors
+
+The same names with a `bg` prefix: `bgRed`, `bgGray` (also `bgGrey`), `bgBrightRed` (also `bgRedBright`), ...
+
+### Chains
+
+`aurora.red.bold.underline(text)` applies all three styles in one call. Where two styles of a chain set the same thing (two foreground colors, say), the last one is what you see: `aurora.red.yellow.green(text)` is green.
+
+## 256 colors and truecolor
 
 ```js
-// ✅ Recommended: Chained approach
-aurora.white.bgGreen('White text on green background')
-aurora.black.bgYellow('Black text on yellow background')
-
-// ⚠️ Avoid: Nested approach (may appear as default text color in some terminals)
-aurora.bgGreen(aurora.white('May appear as black text'))
+aurora.hex('#DEADED')('Hello world!');
+aurora.rgb(15, 100, 204)('Hello world!');
+aurora.hsl(32, 100, 50)('Hello world!');
+aurora.hsv(32, 100, 100)('Hello world!');
+aurora.hwb(32, 0, 50)('Hello world!');
+aurora.ansi256(194)('Hello world!'); // a color of the 256-color palette
+aurora.ansi(9)('Hello world!'); // one of the 16 basic colors by index: 0-7 normal, 8-15 bright
 ```
 
-The nested approach generates ANSI reset sequences that some terminals (VS Code, certain themes) interpret differently, causing text to appear in the terminal's default color rather than the specified color.
+Each of them has a background variant: `bgHex`, `bgRgb`, `bgHsl`, `bgHsv`, `bgHwb`, `bgAnsi256`, `bgAnsi`.
 
-### Prefer chains over nested calls
+A color is written in what the instance's [level](#color-support) can show: as it is at level 3, as the closest color of the 256-color palette at level 2 and as the closest of the 16 basic colors at level 1. For example, `aurora.hex('#FF0000')` is `38;2;255;0;0` at level 3, color 196 at level 2 and bright red at level 1.
 
-`aurora.red(aurora.bold(text))` builds the bold string first, then red has to search and wrap it again. `aurora.red.bold(text)` returns the same string from a single call and is about twice as fast.
+Arguments out of range are brought into range instead of ending up in a broken escape code: channels are kept within 0-255, a hue wraps around (`-120` is `240`), percentages are kept within 0-100. Text in a color that is not a hex color (`aurora.hex('nope')`) is returned unstyled.
 
-The package ships an ESLint rule that finds nested calls and rewrites them (`eslint --fix`) wherever the output is guaranteed to stay exactly the same:
+### Two flavours
+
+The color functions of an instance (`aurora.hex()`, above) return a **plain formatter**: the fastest thing there is, cached per color, but it cannot be chained and, unlike a named style, does not continue after a nested color of its own kind ends. Combine it with other styles by nesting:
 
 ```js
-// eslint.config.js
-import auroraPlugin from 'ansi-aurora/eslint-plugin.js';
-
-export default [
-  {
-    plugins: { aurora: auroraPlugin },
-    rules: { 'aurora/prefer-chain': 'warn' },
-  },
-];
+aurora.bold.underline(aurora.hex('#DEADED')('Hello world!'));
 ```
+
+The **exports** of the same names return chainable formatters. They also take several arguments (joined with a space) and work as template tags:
 
 ```js
-aurora.red(aurora.bold(text));            // -> aurora.red.bold(text)
-aurora.gray(aurora.bold(aurora.dim(x)));  // -> aurora.gray.bold(aurora.dim(x))
+import { hex, rgb } from 'ansi-aurora';
+
+hex('#DEADED').bold.underline('Hello world!');
+rgb(15, 100, 204).bgHex('#222222')('Hello', 'world!');
+hex('#DEADED')`Hello ${name}!`;
 ```
 
-The rule knows the instances imported from `ansi-aurora` and those created with `createAnsiAuroraLazy()`; pass other variable names with `{ instances: ['colors'] }`.
+They cost more per call (they read the color support of the process each time, so they follow a `NO_COLOR` or `FORCE_COLOR` that changes while the program runs).
+
+## Color support
+
+An instance has a level, fixed when it is created:
+
+| Level | Colors                              |
+| :---: | :---------------------------------- |
+|  `0`  | none: every style returns its text  |
+|  `1`  | the 16 basic colors                 |
+|  `2`  | 256 colors                          |
+|  `3`  | truecolor (16 million colors)       |
+
+The default instance gets its level like this:
+
+1. `NO_COLOR` (set to anything but an empty string) or `--no-color` on the command line of the program: level 0.
+2. `FORCE_COLOR`: `0` or `false` is level 0, `1`, `true` or empty is level 1, `2` is level 2, `3` is level 3.
+3. `--color` on the command line: colors on, as rich as `TERM` and `COLORTERM` say (at least level 1); `--color=256`: level 2; `--color=16m`: level 3.
+4. Otherwise it depends on where the output goes. A terminal gets the level it supports. **Anything else gets level 0**: output that is piped into another program or redirected to a file stays plain text.
+
+`NO_COLOR` wins over `FORCE_COLOR`. Changing either one after an instance exists does not change that instance.
+
+```js
+import aurora, { auroraStderr, createAurora } from 'ansi-aurora';
+
+aurora.level; // the level of the default instance (stdout)
+aurora.isColorSupported; // level > 0
+aurora.supportsColor; // false, or { level, hasBasic, has256, has16m }
+
+auroraStderr.red('for process.stderr'); // stderr can be a terminal when stdout is a file
+
+createAurora({ level: 1 }); // an instance with a level of your choice
+createAurora({ stream: process.stderr }); // detected for a stream
+createAurora(true); // colors on even where none are detected
+createAurora(false); // colors off
+```
+
+Instances are frozen. `new aurora.Instance({ level })` gives the same styles on a plain object you can extend.
+
+The `supportsColor` export is the color support of the process as it was at import, `getSupportsColor()` as it is now.
+
+In a browser (or wherever there is no `process`) the default instance has level 0. Create one with `createAurora({ level: 3 })` if the place you print to understands ANSI codes.
 
 ## API
 
-Aurora exposes a straightforward API for terminal string styling.
+### aurora.`<style>[.<style>...](text)`
 
-### aurora.`<style>[.<style>...](string, [string...])`
-
-Example: `aurora.red.bold.underline('Hello', 'world');`
-
-Chain [styles](#styles) and call the last one as a method with a string argument. Order doesn't matter, and later styles take precedent in case of a conflict. This simply means that `aurora.red.yellow.green` is equivalent to `aurora.green`.
-
-Multiple arguments will be separated by space.
-
-### aurora.level
-
-The level of color support of this instance (read-only).
-
-Color support is detected once, when an instance is created. Changing `NO_COLOR` or `FORCE_COLOR` afterwards does not affect existing instances (the same as chalk), including `hex()`, `rgb()` and the other dynamic colors.
-
-To use a different level, create a new instance:
-
-```js
-import { createAnsiAuroraLazy } from 'ansi-aurora';
-
-const customAurora = createAnsiAuroraLazy({ level: 1 });
-```
-
-| Level | Description |
-| :---: | :--- |
-| `0` | All colors disabled |
-| `1` | Basic color support (16 colors) |
-| `2` | 256 color support |
-| `3` | Truecolor support (16 million colors) |
+See [Styles](#styles). Returns the text wrapped in the codes of every style of the chain.
 
 ### aurora.compile(fn)
 
@@ -185,141 +200,87 @@ for (const file of files) {
 - `out.write(text)` collects text, `out.line(text)` adds a line break, `out.flush()` writes what has been collected so far.
 - Collected text is written on its own when the current synchronous code ends, when `options.size` characters (default 16384) have piled up, and when the process exits.
 - Text written to the same stream directly (`console.log`, `process.stdout.write`) while lines are still collected comes out before them. Call `out.flush()` first when you mix the two.
+- A write that fails (the reader of a pipe went away: `app | head`) does not end the program, the same as with `console.log`. A program that listens for the `'error'` events of the stream still gets them.
 
 Printing 200,000 colored lines to a file takes about 13x less time this way (`npm run bench:writer`).
 
-### aurora.supportsColor
+### stripColor(text)
 
-Detect whether the terminal supports color. Used internally and handled for you, but exposed for convenience.
+Removes the ANSI style codes from a string. Also available as `aurora.stripColor`.
 
-Can be overridden by the user with the flags `--color` and `--no-color`. For situations where using `--color` is not possible, use the environment variable `FORCE_COLOR=1` (level 1), `FORCE_COLOR=2` (level 2), or `FORCE_COLOR=3` (level 3) to forcefully enable color, or `FORCE_COLOR=0` to forcefully disable. The use of `FORCE_COLOR` overrides all other color support checks.
+## Prefer chains over nested calls
 
-Explicit 256/Truecolor mode can be enabled using the `--color=256` and `--color=16m` flags, respectively.
+`aurora.red(aurora.bold(text))` builds the bold string first, then red has to search and wrap it again. `aurora.red.bold(text)` returns the same string from a single call and is about twice as fast.
 
-### aurora.auroraStderr and stream-specific instances
+The package ships an ESLint rule that finds nested calls and rewrites them (`eslint --fix`) wherever the output is guaranteed to stay exactly the same:
 
-Aurora provides stream-specific instances for better compatibility:
+```js
+// eslint.config.js
+import auroraPlugin from 'ansi-aurora/eslint-plugin.js';
 
-- `auroraStdout` - Configured for stdout stream
-- `auroraStderr` - Configured for stderr stream  
-- `aurora` - Alias for `auroraStdout` (most common use case)
+export default [
+  {
+    plugins: { aurora: auroraPlugin },
+    rules: { 'aurora/prefer-chain': 'warn' },
+  },
+];
+```
 
-Each instance detects color support for its specific stream, ensuring colors are only used when the target stream supports them.
+```js
+aurora.red(aurora.bold(text)); // -> aurora.red.bold(text)
+aurora.gray(aurora.bold(aurora.dim(x))); // -> aurora.gray.bold(aurora.dim(x))
+```
 
-## Styles
+The rule knows the instances imported from `ansi-aurora` and those created with `createAurora()`; pass other variable names with `{ instances: ['colors'] }`.
 
-### Modifiers
+## Coming from chalk
 
-- `reset` - Reset all styling
-- `bold` - Make text bold
-- `dim` - Make text have lower opacity
-- `italic` - Make text italic *(not widely supported)*
-- `underline` - Make text underlined
-- `blink` - Make text blink *(not widely supported)*
-- `reverse` - Invert background and foreground colors
-- `hidden` - Make text invisible *(useful for passwords)*
-- `strikethrough` - Make text crossed out *(not widely supported)*
+The chain syntax and the style names are the same, so most code only needs the import changed. What differs:
 
-### Colors
-
-- `black`
-- `red`
-- `green`
-- `yellow`
-- `blue`
-- `magenta`
-- `cyan`
-- `white`
-- `gray` (`grey`)
-- `brightBlack`
-- `brightRed`
-- `brightGreen`
-- `brightYellow`
-- `brightBlue`
-- `brightMagenta`
-- `brightCyan`
-- `brightWhite`
-
-### Background colors
-
-- `bgBlack`
-- `bgRed`
-- `bgGreen`
-- `bgYellow`
-- `bgBlue`
-- `bgMagenta`
-- `bgCyan`
-- `bgWhite`
-- `bgGray` (`bgGrey`)
-- `bgBrightBlack`
-- `bgBrightRed`
-- `bgBrightGreen`
-- `bgBrightYellow`
-- `bgBrightBlue`
-- `bgBrightMagenta`
-- `bgBrightCyan`
-- `bgBrightWhite`
-
-## 256 and Truecolor color support
-
-Aurora supports 256 colors and Truecolor (16 million colors) on supported terminal apps.
-
-Colors are downsampled from 16 million RGB values to an ANSI color format that is supported by the terminal emulator (or by specifying `{level: n}` as a Aurora option). For example, Aurora configured to run at level 1 (basic color support) will downsample an RGB value of #FF0000 (red) to 91 (ANSI escape for bright red).
-
-Examples:
-
-- `aurora.hex('#DEADED').underline('Hello, world!')`
-- `aurora.rgb(15, 100, 204).inverse('Hello!')`
-- `aurora.hsl(32, 100, 50)('Hello world!')`
-- `aurora.hsv(32, 100, 100)('Hello world!')`
-- `aurora.hwb(32, 0, 50)('Hello world!')`
-- `aurora.ansi(31)('Hello world!')`
-- `aurora.ansi256(194)('Hello world!')`
-
-Background versions of these models are prefixed with `bg`:
-
-- `aurora.bgHex('#DEADED').underline('Hello, world!')`
-- `aurora.bgRgb(15, 100, 204).inverse('Hello!')`
-- `aurora.bgHsl(32, 100, 50)('Hello world!')`
-- `aurora.bgHsv(32, 100, 100)('Hello world!')`
-- `aurora.bgHwb(32, 0, 50)('Hello world!')`
-- `aurora.bgAnsi(31)('Hello world!')`
-- `aurora.bgAnsi256(194)('Hello world!')`
+- A style takes one value: `chalk.red('a', 'b')` becomes `` aurora.red(`a b`) ``.
+- `aurora.red()` with no argument returns a red `undefined` (the argument is converted with `String()`); chalk returns an empty string.
+- `aurora.hex(...)` returns a plain formatter: `chalk.hex('#DEADED').bold(text)` becomes `aurora.bold(aurora.hex('#DEADED')(text))`, or `hex('#DEADED').bold(text)` with the [export](#two-flavours).
+- A style is not closed and opened again around line breaks, so a background color runs to the end of each line of a multi-line string.
+- `level` cannot be assigned: create an instance with the level you want.
+- With both `NO_COLOR` and `FORCE_COLOR` set, `NO_COLOR` wins.
+- `FORCE_COLOR=1` means level 1 exactly, not "at least 1".
+- There is no `visible` style.
 
 ## Performance
 
-ansi-aurora is the fastest library with a chainable API: **1.46x faster than chalk** across the 27 scenarios both can run. Against the minimal libraries without chaining (picocolors, colorette, yoctocolors) it is on par, within 4% on the scenarios they support, while also running the 17 they can't.
+ansi-aurora was faster than every library it was measured against: by 5-9% against the minimal ones without chaining (picocolors, colorette, nanocolors, yoctocolors) on the scenarios they can run, and by a third against chalk. With colors switched off the distance grows.
 
-| Library | Chaining (`a.red.bold()`) | Scenarios it can run (of 30) | Time vs ansi-aurora¹ | Import |
-| :--- | :---: | :---: | :---: | :---: |
-| **ansi-aurora** | ✅ | 30 | **1.00** | 1.2 ms |
-| picocolors | ❌ | 12 | 0.97 | 0.8 ms |
-| colorette | ❌ | 12 | 1.02 | 0.7 ms |
-| yoctocolors | ❌ | 13 | 1.04 | 1.0 ms |
-| kleur | ❌² | 12 | 1.28 | 0.4 ms |
-| chalk | ✅ | 27 | 1.46 | 3.5 ms |
+| Library         | Chaining (`a.red.bold()`) | Scenarios it can run (of 31) | Time vs ansi-aurora¹ | With `NO_COLOR`¹ | Import | First 40 calls |
+| :-------------- | :-----------------------: | :--------------------------: | :------------------: | :--------------: | :----: | :------------: |
+| **ansi-aurora** |            ✅             |              31              |       **1.00**       |     **1.00**     | 1.2 ms |   **19 µs**    |
+| picocolors      |            ❌             |              13              |         1.05         |       1.14       | 0.8 ms |     26 µs      |
+| colorette       |            ❌             |              13              |         1.06         |       1.15       | 0.7 ms |     45 µs      |
+| nanocolors      |            ❌             |              13              |         1.07         |       1.14       | 0.7 ms |     34 µs      |
+| yoctocolors     |            ❌             |              14              |         1.09         |       1.07       | 1.1 ms |     41 µs      |
+| kleur           |            ❌²            |              13              |         1.23         |       1.14       | 0.4 ms |     69 µs      |
+| chalk           |            ✅             |              28              |         1.33         |       1.37       | 3.5 ms |     126 µs     |
 
-¹ Geometric mean of the per-scenario time ratios over the scenarios both libraries can run; lower is faster.
+¹ Geometric mean of the per-scenario time ratios over the scenarios both libraries can run; higher is slower. The lower of two runs is shown.
 ² kleur chains with calls (`kleur.red().bold()`), not with properties.
 
-Typical costs: `aurora.red(text)` takes 24 ns (picocolors 25 ns, chalk 36 ns), a three-style chain such as `aurora.bold.underline.red(text)` 18 ns (chalk 35 ns).
+Where it is not the fastest: **importing it**. ansi-aurora is one module of 14 KB (minified) that builds its instance while it is imported; the minimal libraries are 3 KB. That costs about 0.4 ms more than picocolors once per program start, of which the first colored lines win a little back: the first 40 calls are the fastest of all. The first use of a chain (`aurora.red.bold`) costs about 2.5 µs.
 
 On top of that, for the places where a program spends its time:
 
-- [`aurora.compile(fn)`](#auroracompilefn) pre-builds a line that is printed many times: the same log line takes 1.45x less time (it is the 31st scenario of the benchmark, left out of the table because only ansi-aurora has it).
+- [`aurora.compile(fn)`](#auroracompilefn) pre-builds a line that is printed many times: the same log line takes 1.5x less time.
 - [`createWriter()`](#createwriterstream-options) writes many lines in one piece: printing 200,000 colored lines to a file takes 13x less time.
-- The [`prefer-chain` ESLint rule](#prefer-chains-over-nested-calls) rewrites nested calls into chains where the output stays identical: 1.35x less time on the nesting scenarios of the benchmark.
+- The [`prefer-chain` ESLint rule](#prefer-chains-over-nested-calls) rewrites nested calls into chains where the output stays identical.
 
-Measured on Node 24 (Apple M2 Pro) with the benchmark harness in this repository: 31 scenarios (nesting, chaining, real-world log lines, diffs, stress tests), every library in its own fresh process and in random order, inputs the JIT cannot pre-compute, every result kept so that the string really has to be built, `FORCE_COLOR=3` for every library, output validated, 3 rounds. Import time is the median of 100 fresh processes.
+Measured on Node 24 (Apple M2 Pro) with the benchmark harness in this repository: 31 scenarios (nesting, chaining, real-world log lines, diffs, stress tests), every library in its own fresh process and in random order, inputs the JIT cannot pre-compute, every result flattened and encoded the way a write to the terminal does, `FORCE_COLOR=3` for every library, output validated, 3 rounds, the 95th percentile of the samples. Import and first calls are the median of 80 fresh processes.
 
 Where the speed comes from:
 
-- **One scan per call** - the close code is searched for directly, and nested styles are restored with a single substring loop
+- **One scan per call** - the close code is searched for directly, and nested styles are restored with a single substring loop; short text skips the search altogether
 - **Chains are one call** - a chain's codes are put together once; text that is already styled is searched by every style of the chain but wrapped only once
 - **Fast property access** - chained styles are resolved once and cached as plain properties, so V8 keeps every formatter in fast mode
-- **One compiled function** - all formatters come from one closure factory, and the library is a single module, so it imports and warms up quickly
-- **Little work at import** - every style comes from one table, and what a program may never use (the no-color set, dynamic colors, the standalone helpers, the plan for styled text in chains) is built on first use
-- **Cached dynamic colors** - `hex()`, `rgb()` and friends return a cached formatter per color (an integer key for `rgb`/`hsl`), and the color level is fixed per instance instead of reading `process.env` on every call
+- **One compiled function** - all formatters come from one closure factory, small enough for V8 to build them into the code that calls them
+- **Compiled with the module** - the functions a program needs for its first colored line are compiled while the file is read, not in the middle of the first call
+- **Cached dynamic colors** - `aurora.hex()`, `aurora.rgb()` and friends return a cached formatter per color (an integer key for `rgb`/`hsl`), and the color level is fixed per instance instead of reading `process.env` on every call
 - **Free when disabled** - with colors off, every style is one function that returns the plain string
 
 Run the benchmarks yourself:
@@ -327,63 +288,25 @@ Run the benchmarks yourself:
 ```console
 $ npm run bench          # ansi-aurora vs other libraries
 $ npm run bench:ab       # working tree vs the last commit
+$ npm run bench:nocolor  # the same with NO_COLOR=1
 $ npm run bench:import   # import, first-call and first-chain cost
 $ npm run bench:writer   # printing lines one by one vs createWriter()
-$ npm run test:equiv     # output must match the last commit byte for byte
 ```
 
-The package exports `dist/index.js`, a minified build of `index.js` (`npm run build`, also run on `npm install` and before publishing). It is a third of the size and imports about 9% faster; `npm run test:dist` checks that its output equals the source's, and `npm run bench:import -- --libs=aurora,dist` compares the two.
+## Development
 
-## Advanced usage
-
-By importing `aurora` directly you get an instance configured with color support automatically detected. If `stdout` is not a TTY, then colors will be disabled.
-
-For advanced use cases, you can create custom instances:
-
-```js
-import {createAnsiAuroraLazy} from 'ansi-aurora';
-
-const aurora = createAnsiAuroraLazy(true); // Force enable colors
-const noColor = createAnsiAuroraLazy(false); // Force disable colors
-
-// Stream-specific instances (lazy with stream-aware detection)
-console.log(auroraStdout.red('stdout message'));  
-console.error(auroraStderr.red('stderr message'));
+```console
+$ npm install
+$ npm run check   # lint, format check, unit tests, output equivalence, ESLint rule, build, types
 ```
 
-## Browser support
+The package exports `dist/index.js`, a minified build of `index.js` (`npm run build`, also run on `npm install` and before publishing). It is a third of the size; `npm run test:dist` checks that its output equals the source's. `npm run test:equiv` compares the output of the working tree with the last commit byte for byte: a change that is only meant to make things faster must leave it at zero differences.
 
-Aurora can be used in browsers, but colors will be disabled since browsers don't support ANSI escape codes in their console implementations.
+## Acknowledgements
 
-## Windows
-
-Aurora works on Windows through the new Windows Terminal, Windows Subsystem for Linux (WSL), and in the standard Command Prompt and PowerShell when used with appropriate terminal setup.
-
-## Origin story
-
-Aurora was created to be the fastest possible ANSI color library while maintaining full compatibility with existing tools. It started as a performance-focused alternative to Chalk, implementing the same API but with significant speed improvements through optimized string handling.
-
-The name "Aurora" represents the beautiful colors that light up terminals, just like the aurora borealis lights up the sky.
-
-## Comparison
-
-| Library | Speed | Chaining | Size | Dependencies | ESM | TypeScript |
-|---------|-------|----------|------|--------------|-----|-----------|
-| **ansi-aurora** | ⚡⚡⚡ | ✅ | 📦 Small | 0 | ✅ | ✅ |
-| chalk | ⚡⚡ | ✅ | 📦 Medium | 0 | ✅ | ✅ |
-| picocolors | ⚡⚡⚡ | ❌ | 📦 Tiny | 0 | ✅ | ✅ |
-| colorette | ⚡⚡⚡ | ❌ | 📦 Tiny | 0 | ✅ | ❌ |
-
-## Related
-
-- [strip-ansi](https://github.com/chalk/strip-ansi) - Strip ANSI escape codes
-- [supports-color](https://github.com/chalk/supports-color) - Detect color support
-- [chalk](https://github.com/chalk/chalk) - Terminal string styling library
-
-## Maintainers
-
-- [Your Name](https://github.com/yourusername)
+- [chalk](https://github.com/chalk/chalk) for the API that made chained styles the way to color a terminal.
+- [picocolors](https://github.com/alexeyraspopov/picocolors) and [colorette](https://github.com/jorgebucaran/colorette) for showing how little a color function needs to do; re-opening an outer style after an inner close code follows their approach.
 
 ## License
 
-MIT
+[MIT](LICENSE) © GEMI
