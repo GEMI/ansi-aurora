@@ -15,7 +15,7 @@ const {
   auroraStdout,
   auroraStderr,
   compile,
-  createAnsiAuroraLazy,
+  createAurora,
   createWriter,
   hex: standaloneHex,
   rgb: standaloneRgb,
@@ -680,13 +680,13 @@ class AnsiFormattingTests {
   static testColorLevelBasic256Truecolor(runner) {
     // The color level is fixed per instance (like new Chalk({level})), so dynamic colors
     // are checked on instances created with an explicit level.
-    const basicRed = createAnsiAuroraLazy({ level: 1 }).hex('#FF0000')('hello');
+    const basicRed = createAurora({ level: 1 }).hex('#FF0000')('hello');
     runner.assertEqual(basicRed, '\u001B[91mhello\u001B[39m', 'level 1 maps hex to bright red');
 
-    const red256 = createAnsiAuroraLazy({ level: 2 }).ansi256(196)('hello');
+    const red256 = createAurora({ level: 2 }).ansi256(196)('hello');
     runner.assertEqual(red256, '\u001B[38;5;196mhello\u001B[39m', 'level 2 uses 256-color SGR');
 
-    const trueRed = createAnsiAuroraLazy({ level: 3 }).hex('#FF0000')('hello');
+    const trueRed = createAurora({ level: 3 }).hex('#FF0000')('hello');
     runner.assertEqual(
       trueRed,
       '\u001B[38;2;255;0;0mhello\u001B[39m',
@@ -934,23 +934,23 @@ class ColorLevelTests {
     };
 
     // The environment is read when an instance is created (like chalk); later changes do not
-    // affect existing instances. createAnsiAuroraLazy({}) detects the level from the env.
+    // affect existing instances. createAurora({}) detects the level from the env.
 
     // NO_COLOR should disable dynamic colors
     process.env.NO_COLOR = '1';
     delete process.env.FORCE_COLOR;
-    const noColor = createAnsiAuroraLazy({});
+    const noColor = createAurora({});
     runner.assertEqual(noColor.hex('#FF0000')('x'), 'x', 'NO_COLOR disables hex colors');
     runner.assertEqual(noColor.ansi256(196)('x'), 'x', 'NO_COLOR disables 256 colors');
 
     // FORCE_COLOR selects the output style
     delete process.env.NO_COLOR;
     process.env.FORCE_COLOR = '3';
-    const truecolor = createAnsiAuroraLazy({}).hex('#00ff00')('g');
+    const truecolor = createAurora({}).hex('#00ff00')('g');
     runner.assertEqual(truecolor, '\u001b[38;2;0;255;0mg\u001b[39m', 'level 3 truecolor green');
 
     process.env.FORCE_COLOR = '1';
-    const basic = createAnsiAuroraLazy({});
+    const basic = createAurora({});
     const basicGreen = basic.hex('#00ff00')('g');
     runner.assertEqual(basicGreen, '\u001b[92mg\u001b[39m', 'level 1 maps to bright green');
 
@@ -1039,10 +1039,10 @@ class StreamInstanceTests {
 
     // FORCE_COLOR decides before any stream is looked at: off while the streams are tested
     delete process.env.FORCE_COLOR;
-    const a0 = createAnsiAuroraLazy({ stream: stream0 });
-    const a1 = createAnsiAuroraLazy({ stream: stream1 });
-    const a2 = createAnsiAuroraLazy({ stream: stream2 });
-    const a3 = createAnsiAuroraLazy({ stream: stream3 });
+    const a0 = createAurora({ stream: stream0 });
+    const a1 = createAurora({ stream: stream1 });
+    const a2 = createAurora({ stream: stream2 });
+    const a3 = createAurora({ stream: stream3 });
     process.env.FORCE_COLOR = '3';
 
     runner.assertEqual(a0.level, 0, 'stream depth 0 => level 0');
@@ -1056,6 +1056,12 @@ class StreamInstanceTests {
 class TypeDeclarationTests {
   static run(runner) {
     console.log('\n📐 Testing the type declarations:');
+
+    runner.assertEqual(
+      standalone.createAnsiAuroraLazy,
+      createAurora,
+      'createAnsiAuroraLazy is the old name of createAurora'
+    );
 
     const declarations = readFileSync(new URL('../index.d.ts', import.meta.url), 'utf8');
     const declared = [...declarations.matchAll(/^export (?:function|const) (\w+)/gm)].map(
@@ -1089,7 +1095,7 @@ class DynamicColorLevelTests {
     console.log('\n🎨 Testing dynamic colors per level:');
 
     const E = '\u001b[';
-    const at = level => createAnsiAuroraLazy({ level });
+    const at = level => createAurora({ level });
     const l3 = at(3);
     const l2 = at(2);
     const l1 = at(1);
@@ -1205,7 +1211,7 @@ class ColorDetectionTests {
       }
       return fn();
     };
-    const levelFor = (vars, arg) => withEnv(vars, () => createAnsiAuroraLazy(arg).level);
+    const levelFor = (vars, arg) => withEnv(vars, () => createAurora(arg).level);
     const pipe = { stream: { isTTY: false } };
     const terminal = { stream: { isTTY: true } };
     const rich = { COLORTERM: 'truecolor', TERM: 'xterm-256color' };
@@ -1242,17 +1248,13 @@ class ColorDetectionTests {
     );
 
     // true and false as the argument decide whatever is detected
-    runner.assertEqual(levelFor({}, true), 1, 'createAnsiAuroraLazy(true) colors a pipe');
-    runner.assertEqual(levelFor(rich, true), 3, 'createAnsiAuroraLazy(true) uses what TERM says');
-    runner.assertEqual(
-      levelFor({ NO_COLOR: '1' }, true),
-      1,
-      'createAnsiAuroraLazy(true) with NO_COLOR'
-    );
+    runner.assertEqual(levelFor({}, true), 1, 'createAurora(true) colors a pipe');
+    runner.assertEqual(levelFor(rich, true), 3, 'createAurora(true) uses what TERM says');
+    runner.assertEqual(levelFor({ NO_COLOR: '1' }, true), 1, 'createAurora(true) with NO_COLOR');
     runner.assertEqual(
       levelFor({ FORCE_COLOR: '3' }, false),
       0,
-      'createAnsiAuroraLazy(false) with FORCE_COLOR'
+      'createAurora(false) with FORCE_COLOR'
     );
 
     // The default instance and the command line flags are fixed when the library is imported:
@@ -1439,7 +1441,7 @@ class CompileTests {
   static run(runner) {
     console.log('\n⚡ Testing compile():');
 
-    const c = createAnsiAuroraLazy({ level: 3 });
+    const c = createAurora({ level: 3 });
     const line = (time, msg, ms) =>
       `${c.gray(time)} ${c.cyan('INFO')} ${c.green(msg)} ${c.yellow(c.bold(ms))}`;
     const fast = compile(line);
@@ -1490,7 +1492,7 @@ class CompileTests {
     runner.assertEqual(compile(rest), rest, 'unknown arity is kept as is');
     runner.assertEqual(compile(rest, 2)('a', 'b'), rest('a', 'b'), 'explicit arity');
 
-    const off = createAnsiAuroraLazy(false);
+    const off = createAurora(false);
     const offLine = (x, y) => `${off.red(x)} ${off.bold(y)}`;
     runner.assertEqual(off.compile(offLine)('a', 'b'), 'a b', 'works with colors disabled');
   }

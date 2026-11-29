@@ -135,7 +135,9 @@ export interface AuroraOptions {
  * - `{ level }`: that level; `{ stream }`: the level detected for that stream;
  * - `true`: colors on even where none are detected (at least level 1); `false`: colors off.
  */
-export function createAnsiAuroraLazy(options?: AuroraOptions | boolean): Aurora;
+export function createAurora(options?: AuroraOptions | boolean): Aurora;
+/** @deprecated The name `createAurora` had before the first release. */
+export const createAnsiAuroraLazy: typeof createAurora;
 
 /** The instance for `process.stdout`; also the default export. */
 export const aurora: Aurora;

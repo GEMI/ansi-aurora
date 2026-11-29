@@ -10,9 +10,9 @@
 //   - two styles in total: always;
 //   - more than two: only around a plain string or number literal, and only when no two styles
 //     share a close code (bold/dim, two foreground colors, two backgrounds).
-import { createAnsiAuroraLazy } from './index.js';
+import { createAurora } from './index.js';
 
-const colors = createAnsiAuroraLazy({ level: 3 });
+const colors = createAurora({ level: 3 });
 // style name -> close code; anything that is not a style (hex, level, stripColor...) is absent
 const CLOSE = new Map(
   Object.entries(colors)
@@ -21,6 +21,7 @@ const CLOSE = new Map(
 );
 
 const INSTANCE_EXPORTS = new Set(['default', 'aurora', 'auroraStdout', 'auroraStderr']);
+const FACTORY_EXPORTS = new Set(['createAurora', 'createAnsiAuroraLazy']);
 
 // `a.red.bold` -> { base: 'a', styles: ['red', 'bold'] }; null for anything else
 function readChain(callee, instances) {
@@ -83,10 +84,10 @@ const preferChain = {
           const imported =
             spec.type === 'ImportDefaultSpecifier' ? 'default' : (spec.imported?.name ?? '');
           if (INSTANCE_EXPORTS.has(imported)) instances.add(spec.local.name);
-          if (imported === 'createAnsiAuroraLazy') factories.add(spec.local.name);
+          if (FACTORY_EXPORTS.has(imported)) factories.add(spec.local.name);
         }
       },
-      // const c = createAnsiAuroraLazy(...)
+      // const c = createAurora(...)
       VariableDeclarator(node) {
         if (
           node.id.type === 'Identifier' &&

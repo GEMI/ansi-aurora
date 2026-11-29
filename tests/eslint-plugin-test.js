@@ -5,7 +5,7 @@
 // are already styled, empty, or not strings.
 import { Linter, RuleTester } from 'eslint';
 import plugin from '../eslint-plugin.js';
-import { createAnsiAuroraLazy } from '../index.js';
+import { createAurora } from '../index.js';
 
 const rule = plugin.rules['prefer-chain'];
 const importAs = (what, from = 'ansi-aurora') => `import ${what} from '${from}';\n`;
@@ -17,7 +17,9 @@ const fixed = (code, output, errors = 1) => ({
   errors,
 });
 const stderrHeader = importAs('{ auroraStderr as err }');
-const factoryHeader = `${importAs('{ createAnsiAuroraLazy }')}const c = createAnsiAuroraLazy({ level: 3 });\n`;
+const factoryHeader = `${importAs('{ createAurora }')}const c = createAurora({ level: 3 });\n`;
+// the name the factory had before the first release
+const oldFactoryHeader = `${importAs('{ createAnsiAuroraLazy }')}const c = createAnsiAuroraLazy({ level: 3 });\n`;
 
 new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' } }).run(
   'prefer-chain',
@@ -67,6 +69,11 @@ new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' 
         errors: 1,
       },
       {
+        code: `${oldFactoryHeader}c.red(c.bold(x));`,
+        output: `${oldFactoryHeader}c.red.bold(x);`,
+        errors: 1,
+      },
+      {
         code: 'colors.red(colors.bold(x));',
         output: 'colors.red.bold(x);',
         options: [{ instances: ['colors'] }],
@@ -79,7 +86,7 @@ new RuleTester({ languageOptions: { ecmaVersion: 'latest', sourceType: 'module' 
 );
 
 // ---- Fixes keep the output: run the original and the fixed expression on real inputs ----
-const a = createAnsiAuroraLazy({ level: 3 });
+const a = createAurora({ level: 3 });
 const linter = new Linter();
 const config = [
   {

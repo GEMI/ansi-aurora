@@ -1027,7 +1027,7 @@ class Instance {
   }
 }
 
-export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
+export const createAurora = eager(function createAurora(arg) {
   // An options object, or a boolean that switches colors on or off whatever is detected
   const options = typeof arg === 'object' && arg !== null ? arg : {};
 
@@ -1069,6 +1069,9 @@ export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
   // loop would turn it into a hash table, and every aurora.red lookup into a hash lookup)
   return Object.freeze(Object.fromEntries(entries));
 });
+
+// The name createAurora() had before the first release
+export const createAnsiAuroraLazy = createAurora;
 
 // ---- Buffered output ----
 
@@ -1196,13 +1199,13 @@ export const bgAnsi = standalone('bgAnsi');
 
 // Stream-aware singletons. Instances are frozen and hold no state besides their level, so when
 // both streams support the same level (the usual case) they are one and the same instance.
-export const auroraStdout = createAnsiAuroraLazy({
+export const auroraStdout = createAurora({
   stream: p.stdout,
 });
 
 const stderrLevel = p.stderr ? detectColorLevelForStream(p.stderr) : detectColorLevel();
 export const auroraStderr =
-  stderrLevel === auroraStdout.level ? auroraStdout : createAnsiAuroraLazy({ level: stderrLevel });
+  stderrLevel === auroraStdout.level ? auroraStdout : createAurora({ level: stderrLevel });
 
 // Alias for common usage: stdout
 export const aurora = auroraStdout;

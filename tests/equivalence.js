@@ -35,9 +35,11 @@ process.env.FORCE_COLOR = '3';
 
 const candMod = await import(pathToFileURL(join(ROOT, 'index.js')).href);
 const refMod = await import(resolveLib(refName).url);
-const cand = candMod.createAnsiAuroraLazy({ level: 3 });
-const ref = refMod.createAnsiAuroraLazy({ level: 3 });
-const candOff = candMod.createAnsiAuroraLazy(false);
+// createAurora() was called createAnsiAuroraLazy() before the first release
+const create = mod => mod.createAurora ?? mod.createAnsiAuroraLazy;
+const cand = create(candMod)({ level: 3 });
+const ref = create(refMod)({ level: 3 });
+const candOff = create(candMod)(false);
 
 // ---- SGR replay: what would a terminal display, character by character? ----
 const RESET = { fg: 'd', bg: 'd', b: 0, d: 0, i: 0, u: 0, k: 0, v: 0, h: 0, x: 0 };
@@ -253,7 +255,7 @@ function surface(mod) {
   );
 
   for (const level of [0, 1, 2, 3]) {
-    const inst = mod.createAnsiAuroraLazy({ level });
+    const inst = create(mod)({ level });
     const L = `level ${level}`;
     put(`names:${L} keys`, () => Object.keys(inst).sort().join());
     put(`${L} meta`, () =>

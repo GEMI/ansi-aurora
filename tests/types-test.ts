@@ -9,6 +9,7 @@ import aurora, {
   bgHex,
   compile,
   createAnsiAuroraLazy,
+  createAurora,
   createWriter,
   getSupportsColor,
   hex,
@@ -58,13 +59,14 @@ const processSupport: boolean = supportsColor.has16m && getSupportsColor().has25
 // @ts-expect-error an instance is frozen
 aurora.level = 1;
 
-const forced: Aurora = createAnsiAuroraLazy(true);
-const off: Aurora = createAnsiAuroraLazy(false);
-const fixed: Aurora = createAnsiAuroraLazy({ level: 2 });
-const forStream: Aurora = createAnsiAuroraLazy({ stream: process.stderr });
-const detected: Aurora = createAnsiAuroraLazy();
+const forced: Aurora = createAurora(true);
+const off: Aurora = createAurora(false);
+const fixed: Aurora = createAurora({ level: 2 });
+const forStream: Aurora = createAurora({ stream: process.stderr });
+const detected: Aurora = createAurora();
+const oldName: Aurora = createAnsiAuroraLazy({ level: 1 });
 // @ts-expect-error unknown option
-createAnsiAuroraLazy({ perLineReopen: true });
+createAurora({ perLineReopen: true });
 
 const instance = new aurora.Instance({ level: 3 });
 instance.level = 1;
@@ -112,6 +114,7 @@ export {
   mixed,
   name,
   off,
+  oldName,
   plain,
   processSupport,
   replaced,
