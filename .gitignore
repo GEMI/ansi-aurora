@@ -165,3 +165,6 @@ coverage/
 
 # The published build of index.js (npm run build)
 dist/
+
+# Data files dropped next to the benchmarks: never part of the repository
+benchmarks/*.csv
