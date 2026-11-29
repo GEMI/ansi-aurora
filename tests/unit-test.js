@@ -1,16 +1,21 @@
 // test-suite.js - Explicit test cases for maximum readability
-import aurora, {
+import { pathToFileURL } from 'node:url';
+
+// The tests compare exact escape codes, so the color level must not depend on where they run
+// (a terminal, a pipe, a CI job): it is fixed before the library is imported. Tests of the
+// detection itself change the environment and put it back.
+delete process.env.NO_COLOR;
+process.env.FORCE_COLOR = '3';
+const {
+  default: aurora,
   auroraStdout,
   auroraStderr,
   compile,
   createAnsiAuroraLazy,
   createWriter,
-  hex as standaloneHex,
-  rgb as standaloneRgb,
-} from '../index.js';
-
-// const eager = createAnsiAurora(true);
-// const aurora = createAnsiAuroraLazy(true);
+  hex: standaloneHex,
+  rgb: standaloneRgb,
+} = await import('../index.js');
 
 // ============================================================================
 // TEST CONFIGURATION & UTILITIES
@@ -1025,10 +1030,13 @@ class StreamInstanceTests {
     const stream2 = { getColorDepth: () => 8 };
     const stream3 = { getColorDepth: () => 24 };
 
+    // FORCE_COLOR decides before any stream is looked at: off while the streams are tested
+    delete process.env.FORCE_COLOR;
     const a0 = createAnsiAuroraLazy({ stream: stream0 });
     const a1 = createAnsiAuroraLazy({ stream: stream1 });
     const a2 = createAnsiAuroraLazy({ stream: stream2 });
     const a3 = createAnsiAuroraLazy({ stream: stream3 });
+    process.env.FORCE_COLOR = '3';
 
     runner.assertEqual(a0.level, 0, 'stream depth 0 => level 0');
     runner.assertEqual(a1.level, 1, 'stream depth 1 => level 1');
@@ -1203,9 +1211,9 @@ async function runAllTests() {
   return runner.printSummary();
 }
 
-// Run tests if this file is executed directly
-if (import.meta.url === `file://${process.argv[1]}`) {
-  runAllTests();
+// Run tests if this file is executed directly; a failed test fails the run
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  if (!(await runAllTests())) process.exitCode = 1;
 }
 
 export { runAllTests, TestRunner };
