@@ -524,18 +524,24 @@ function addDynamicBuilder(name, toRgb, isBg) {
   });
 }
 
-// ansi / bgAnsi: one of the 16 basic colors by index
-function createBasicAnsiFunction(name, palette, isBg) {
+// ansi / bgAnsi: one of the 16 basic colors by index (0-7 normal, 8-15 bright; other numbers
+// wrap around). Like every other helper it gives plain text when colors are off.
+function createBasicAnsiFunction(name, isBg) {
   return {
     enumerable: false,
     get() {
       const self = this;
       return function ansiColorFn(n) {
         const base = self && self._aaStyles ? self._aaStyles : [];
-        const idx = (n | 0) % 16;
-        const paletteEntry = palette[idx];
-        const meta = { open: paletteEntry[0], close: paletteEntry[1], replace: paletteEntry[0] };
-        const key = buildCacheKey(name, idx, isBg, (self && self._aaLevel) || 1, base);
+        const level =
+          self && typeof self._aaLevel === 'number' ? self._aaLevel : detectColorLevel();
+        const idx = (((n | 0) % 16) + 16) % 16;
+        let meta = NO_STYLE;
+        if (level > 0) {
+          const [open, close] = basicPalette(isBg)[idx];
+          meta = { open, close, replace: open };
+        }
+        const key = buildCacheKey(name, idx, isBg, level > 0 ? 1 : 0, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
           makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
@@ -573,8 +579,8 @@ function setUpStandaloneHelpers() {
   const intsToRgb = (r, g, b) => [byte(r), byte(g), byte(b)];
 
   Object.defineProperties(CHAIN_PROTO, {
-    ansi: createBasicAnsiFunction('ansi', basicPalette(false), false),
-    bgAnsi: createBasicAnsiFunction('bgAnsi', basicPalette(true), true),
+    ansi: createBasicAnsiFunction('ansi', false),
+    bgAnsi: createBasicAnsiFunction('bgAnsi', true),
     hex: createCachedColorFunction('hex', hexToMeta, parseHexColor, false),
     bgHex: createCachedColorFunction('bgHex', hexToMeta, parseHexColor, true),
     ansi256: createCachedColorFunction('ansi256', metaFromAnsi256, byte, false),
@@ -1133,9 +1139,7 @@ export function createWriter(stream = p.stdout, options = {}) {
 // passed: parsing the color, building its codes and building the string key of the shared cache
 // (most of a call) only happen for a color that is new. The color level is still read on every
 // call, and the formatters are kept per level, so a helper keeps following the environment.
-// ansi() and bgAnsi() are the same at every level and never read it.
 const standalone = eager(function standalone(name) {
-  const leveled = name !== 'ansi' && name !== 'bgAnsi';
   let helper;
   // What the helper is called on: an empty chain. The level read for a call is handed over in
   // `_aaLevel`, so that the helper does not read the environment a second time.
@@ -1147,7 +1151,7 @@ const standalone = eager(function standalone(name) {
       if (!standaloneReady) setUpStandaloneHelpers();
       helper = Object.getOwnPropertyDescriptor(CHAIN_PROTO, name).get.call(root);
     }
-    const level = leveled ? detectColorLevel() : 0;
+    const level = detectColorLevel();
     root._aaLevel = level;
     let key;
     let slot = level * 2;

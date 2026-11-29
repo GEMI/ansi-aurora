@@ -16,6 +16,8 @@ const {
   createWriter,
   hex: standaloneHex,
   rgb: standaloneRgb,
+  ansi: standaloneAnsi,
+  bgAnsi: standaloneBgAnsi,
 } = await import('../index.js');
 
 // ============================================================================
@@ -1248,6 +1250,24 @@ class StandaloneHelperTests {
       '\u001b[1mx\u001b[22m',
       'rgb() export with NO_COLOR keeps chained styles'
     );
+
+    // ansi() and bgAnsi(): the basic color with that index, plain text when colors are off
+    delete process.env.NO_COLOR;
+    process.env.FORCE_COLOR = '3';
+    runner.assertEqual(standaloneAnsi(1)('x'), '\u001b[31mx\u001b[39m', 'ansi(1) export => red');
+    runner.assertEqual(standaloneAnsi(9)('x'), '\u001b[91mx\u001b[39m', 'ansi(9) export');
+    runner.assertEqual(standaloneAnsi(-1)('x'), '\u001b[97mx\u001b[39m', 'ansi(-1) export wraps');
+    runner.assertEqual(standaloneBgAnsi(4)('x'), '\u001b[44mx\u001b[49m', 'bgAnsi(4) export');
+    process.env.NO_COLOR = '1';
+    runner.assertEqual(standaloneAnsi(1)('x'), 'x', 'ansi() export with NO_COLOR is plain');
+    runner.assertEqual(standaloneBgAnsi(4)('x'), 'x', 'bgAnsi() export with NO_COLOR is plain');
+    runner.assertEqual(
+      standaloneAnsi(1).bold('x'),
+      '\u001b[1mx\u001b[22m',
+      'ansi() export with NO_COLOR keeps chained styles'
+    );
+    delete process.env.NO_COLOR;
+    runner.assertEqual(standaloneAnsi(1)('x'), '\u001b[31mx\u001b[39m', 'ansi() follows the env');
 
     // 256 colors: a pure color stays that color (it used to come out as a gray)
     process.env.FORCE_COLOR = '2';
