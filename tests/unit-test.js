@@ -1046,6 +1046,85 @@ class StreamInstanceTests {
   }
 }
 
+// aurora.hex(), aurora.rgb(), ...: written in what the level of the instance can show
+class DynamicColorLevelTests {
+  static run(runner) {
+    console.log('\n🎨 Testing dynamic colors per level:');
+
+    const E = '\u001b[';
+    const at = level => createAnsiAuroraLazy({ level });
+    const l3 = at(3);
+    const l2 = at(2);
+    const l1 = at(1);
+    const l0 = at(0);
+
+    runner.assertEqual(l2.hex('#ff0000')('x'), `${E}38;5;196mx${E}39m`, 'level 2: hex red => 196');
+    runner.assertEqual(l2.bgHex('#ff0000')('x'), `${E}48;5;196mx${E}49m`, 'level 2: bgHex red');
+    runner.assertEqual(l2.rgb(128, 128, 128)('x'), `${E}38;5;244mx${E}39m`, 'level 2: rgb gray');
+    runner.assertEqual(l2.hsl(120, 100, 50)('x'), `${E}38;5;46mx${E}39m`, 'level 2: hsl green');
+    runner.assertEqual(l2.ansi256(196)('x'), `${E}38;5;196mx${E}39m`, 'level 2: ansi256 as it is');
+
+    runner.assertEqual(l1.hex('#ff0000')('x'), `${E}91mx${E}39m`, 'level 1: hex red => bright red');
+    runner.assertEqual(l1.bgHex('#ff0000')('x'), `${E}101mx${E}49m`, 'level 1: bgHex red');
+    runner.assertEqual(l1.rgb(255, 255, 255)('x'), `${E}97mx${E}39m`, 'level 1: white is white');
+    runner.assertEqual(l1.rgb(128, 128, 128)('x'), `${E}90mx${E}39m`, 'level 1: gray is gray');
+    runner.assertEqual(l1.rgb(0, 0, 0)('x'), `${E}30mx${E}39m`, 'level 1: black is black');
+    runner.assertEqual(l1.hsl(120, 100, 50)('x'), `${E}92mx${E}39m`, 'level 1: hsl green');
+    runner.assertEqual(l1.bgHwb(240, 0, 0)('x'), `${E}44mx${E}49m`, 'level 1: bgHwb blue');
+    runner.assertEqual(l1.ansi256(196)('x'), `${E}91mx${E}39m`, 'level 1: ansi256(196) => red');
+    runner.assertEqual(l1.ansi256(244)('x'), `${E}90mx${E}39m`, 'level 1: ansi256(244) => gray');
+
+    // Never a malformed escape code
+    runner.assertEqual(l3.hex('#f00')('x'), `${E}38;2;255;0;0mx${E}39m`, 'three-digit hex color');
+    runner.assertEqual(
+      l3.hex(' #ABCDEF ')('x'),
+      `${E}38;2;171;205;239mx${E}39m`,
+      'hex with spaces'
+    );
+    runner.assertEqual(
+      l3.hex('nope')('x'),
+      'x',
+      'a color that is not hex leaves the text as it is'
+    );
+    runner.assertEqual(l3.hex('#12')('x'), 'x', 'a hex color of two digits is not a color');
+    runner.assertEqual(l3.bgHex(123)('x'), 'x', 'a number is not a hex color');
+    runner.assertEqual(
+      l3.rgb(300, -5, NaN)('x'),
+      `${E}38;2;255;0;0mx${E}39m`,
+      'rgb channels are kept within 0-255'
+    );
+    runner.assertEqual(
+      l3.hsl(359, 100, 120)('x'),
+      `${E}38;2;255;255;255mx${E}39m`,
+      'hsl stays within 0-255'
+    );
+    runner.assertEqual(l3.ansi256(300)('x'), `${E}38;5;255mx${E}39m`, 'ansi256 stays within 0-255');
+
+    // ansi(n): the basic color with index n
+    runner.assertEqual(l3.ansi(1)('x'), `${E}31mx${E}39m`, 'ansi(1) => red');
+    runner.assertEqual(l3.ansi(9)('x'), `${E}91mx${E}39m`, 'ansi(9) => bright red');
+    runner.assertEqual(l3.bgAnsi(12)('x'), `${E}104mx${E}49m`, 'bgAnsi(12) => bright blue');
+    runner.assertEqual(l3.ansi(17)('x'), `${E}31mx${E}39m`, 'ansi(17) wraps around to 1');
+    runner.assertEqual(l3.ansi(-1)('x'), `${E}97mx${E}39m`, 'ansi(-1) wraps around to 15');
+
+    // Every value but an empty string, null and undefined is text
+    runner.assertEqual(l3.hex('#ffffff')(0), `${E}38;2;255;255;255m0${E}39m`, 'hex()(0) prints 0');
+    runner.assertEqual(l3.rgb(1, 2, 3)(false), `${E}38;2;1;2;3mfalse${E}39m`, 'rgb()(false)');
+    runner.assertEqual(l3.hex('#ffffff')(''), '', 'hex()("") stays empty');
+    runner.assertEqual(l3.hex('#ffffff')(null), '', 'hex()(null) is empty');
+    runner.assertEqual(l0.hex('#ffffff')(0), '0', 'colors off: hex()(0) prints 0');
+    runner.assertEqual(l0.rgb(1, 2, 3)('x'), 'x', 'colors off: rgb() is plain');
+
+    runner.assertEqual(at(9).level, 3, 'a level above 3 is 3');
+    runner.assertEqual(at(-2).level, 0, 'a level below 0 is 0');
+    runner.assertEqual(
+      new aurora.Instance({ level: 2 }).hex('#ff0000')('x'),
+      `${E}38;5;196mx${E}39m`,
+      'new Instance({ level: 2 }) writes 256-color codes'
+    );
+  }
+}
+
 // Which level an instance gets from the environment, the stream and the command line
 class ColorDetectionTests {
   static run(runner) {
@@ -1322,6 +1401,7 @@ async function runAllTests() {
   ColorLevelTests.run(runner);
   StreamInstanceTests.run(runner);
   ColorDetectionTests.run(runner);
+  DynamicColorLevelTests.run(runner);
   CompileTests.run(runner);
   StandaloneHelperTests.run(runner);
   await WriterTests.run(runner);

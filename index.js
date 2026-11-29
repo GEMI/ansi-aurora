@@ -154,8 +154,39 @@ function plainHwbToRgb(h, w, bl) {
   return hueToRgb(h, c, secondComponent(h, c), w);
 }
 
+// The 16 basic colors as [open, close, [r, g, b]] (the xterm palette), for mapping richer colors
+// down to them. Built when the first color is mapped: most programs never need it.
+let BASIC_FG;
+let BASIC_BG;
+function basicPalette(isBg) {
+  if (BASIC_FG === undefined) {
+    const BASIC_RGB = [
+      [0, 0, 0],
+      [205, 0, 0],
+      [0, 205, 0],
+      [205, 205, 0],
+      [0, 0, 238],
+      [205, 0, 205],
+      [0, 205, 205],
+      [229, 229, 229],
+      [127, 127, 127],
+      [255, 0, 0],
+      [0, 255, 0],
+      [255, 255, 0],
+      [92, 92, 255],
+      [255, 0, 255],
+      [0, 255, 255],
+      [255, 255, 255],
+    ];
+    BASIC_FG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 30 + i : 82 + i), FG_RESET, rgb]);
+    BASIC_BG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 40 + i : 92 + i), BG_RESET, rgb]);
+  }
+  return isBg ? BASIC_BG : BASIC_FG;
+}
+
+// The basic color closest to [r, g, b]
 function nearestBasicMeta(isBg, r, g, b) {
-  const list = isBg ? BASIC_BG : BASIC_FG;
+  const list = basicPalette(isBg);
   let best = 0;
   let bestD = Infinity;
   for (let i = 0; i < list.length; i++) {
@@ -184,18 +215,22 @@ function rgbToAnsi256(r, g, b) {
   return 16 + 36 * to6(r) + 6 * to6(g) + to6(b);
 }
 
+// '#f80', 'f80', '#ff8800' -> [r, g, b]; null for anything that is not a hex color. (parseInt
+// alone reads 'fz' as 15 and an empty piece as NaN, which then ended up inside an escape code.)
+const HEX_COLOR = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 function parseHexColor(hex) {
   if (typeof hex !== 'string') return null;
   let s = hex.trim();
+  if (!HEX_COLOR.test(s)) return null;
   if (s[0] === '#') s = s.slice(1);
   if (s.length === 3) {
     return [parseInt(s[0] + s[0], 16), parseInt(s[1] + s[1], 16), parseInt(s[2] + s[2], 16)];
   }
-  if (s.length === 6) {
-    return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
-  }
-  return null;
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
 }
+
+// A color channel or palette index as an integer from 0 to 255 (NaN and undefined become 0)
+const byte = v => (v < 0 ? 0 : v > 255 ? 255 : v | 0);
 
 const NO_STYLE = { open: '', close: '', replace: '' };
 const dynamicMeta = (isBg, params) => {
@@ -227,7 +262,7 @@ function metaFromAnsi256(isBg, n, level) {
       to255(i % 6)
     );
   }
-  const palette = isBg ? BASIC_BG : BASIC_FG;
+  const palette = basicPalette(isBg);
   const [open, close] = palette[n % palette.length];
   return { open, close, replace: open };
 }
@@ -457,7 +492,7 @@ function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
           self && typeof self._aaLevel === 'number' ? self._aaLevel : detectColorLevel();
         const processedValue = valueProcessor(value);
         const meta = metaGenerator(isBg, processedValue, level);
-        const key = buildCacheKey(name, processedValue.toString(), isBg, level, base);
+        const key = buildCacheKey(name, String(processedValue), isBg, level, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
           makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
@@ -511,35 +546,11 @@ function createBasicAnsiFunction(name, palette, isBg) {
 }
 
 // Most programs never call a standalone helper, so nothing above is set up until one is called:
-// the chain getters, the color factories and the basic palette.
-let BASIC_FG;
-let BASIC_BG;
+// the chain getters and the color factories.
 let standaloneReady = false;
 
 function setUpStandaloneHelpers() {
   standaloneReady = true;
-
-  // The 16 basic colors as [open, close, [r, g, b]], for mapping richer colors down to them
-  const BASIC_RGB = [
-    [0, 0, 0],
-    [205, 0, 0],
-    [0, 205, 0],
-    [205, 205, 0],
-    [0, 0, 238],
-    [205, 0, 205],
-    [0, 205, 205],
-    [229, 229, 229],
-    [127, 127, 127],
-    [255, 0, 0],
-    [0, 255, 0],
-    [255, 255, 0],
-    [92, 92, 255],
-    [255, 0, 255],
-    [0, 255, 255],
-    [255, 255, 255],
-  ];
-  BASIC_FG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 30 + i : 82 + i), FG_RESET, rgb]);
-  BASIC_BG = BASIC_RGB.map((rgb, i) => [sgr(i < 8 ? 40 + i : 92 + i), BG_RESET, rgb]);
 
   for (const key of STYLE_NAMES) {
     Object.defineProperty(CHAIN_PROTO, key, {
@@ -556,18 +567,18 @@ function setUpStandaloneHelpers() {
     });
   }
 
-  const hexToMeta = (isBg, rgb, level) => metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level);
-  const hexToRgb = color => parseHexColor(color) || [255, 255, 255];
-  const toInt = n => n | 0;
-  const intsToRgb = (r, g, b) => [r | 0, g | 0, b | 0];
+  // Text in a color that cannot be read is left as it is
+  const hexToMeta = (isBg, rgb, level) =>
+    rgb === null ? NO_STYLE : metaFromRgb(isBg, rgb[0], rgb[1], rgb[2], level);
+  const intsToRgb = (r, g, b) => [byte(r), byte(g), byte(b)];
 
   Object.defineProperties(CHAIN_PROTO, {
-    ansi: createBasicAnsiFunction('ansi', BASIC_FG, false),
-    bgAnsi: createBasicAnsiFunction('bgAnsi', BASIC_BG, true),
-    hex: createCachedColorFunction('hex', hexToMeta, hexToRgb, false),
-    bgHex: createCachedColorFunction('bgHex', hexToMeta, hexToRgb, true),
-    ansi256: createCachedColorFunction('ansi256', metaFromAnsi256, toInt, false),
-    bgAnsi256: createCachedColorFunction('bgAnsi256', metaFromAnsi256, toInt, true),
+    ansi: createBasicAnsiFunction('ansi', basicPalette(false), false),
+    bgAnsi: createBasicAnsiFunction('bgAnsi', basicPalette(true), true),
+    hex: createCachedColorFunction('hex', hexToMeta, parseHexColor, false),
+    bgHex: createCachedColorFunction('bgHex', hexToMeta, parseHexColor, true),
+    ansi256: createCachedColorFunction('ansi256', metaFromAnsi256, byte, false),
+    bgAnsi256: createCachedColorFunction('bgAnsi256', metaFromAnsi256, byte, true),
   });
 
   addDynamicBuilder('rgb', intsToRgb, false);
@@ -912,101 +923,89 @@ const DYNAMIC_COLOR_FACTORIES = [
 ];
 const MAX_CACHED_COLORS = 1024;
 
-const plainFormatter = (open, close) => str => (str ? open + str + close : '');
+// Empty text stays empty and nothing (null, undefined) gives nothing; every other value is
+// colored, 0 and false included
+const plainFormatter = (open, close) => str =>
+  str === '' || str == null ? '' : open + str + close;
 
 // A truecolor open code is put together from short cached pieces ('\x1b[38;2;255;' + '87;' + '51m')
 // instead of one template literal. A template that reaches 13 characters leaves a rope several
 // levels deep behind, and every string built from the code walks it again when it is written.
 // Two short pieces joined to the head are one level, and a color whose parts were seen before
-// converts no numbers.
+// converts no numbers. r, g and b are bytes: every caller clamps them.
 const RGB_HEAD = [[], []];
 const RGB_MID = [];
 const RGB_TAIL = [];
 const trueColor = (isBg, r, g, b) => {
-  const close = isBg ? BG_RESET : FG_RESET;
-  // Anything but three bytes (NaN from a malformed hex color, a value past 255) is written as is
-  if ((r & 255) !== r || (g & 255) !== g || (b & 255) !== b) {
-    return plainFormatter(`\x1b[${isBg ? 48 : 38};2;${r};${g};${b}m`, close);
-  }
   const heads = RGB_HEAD[isBg ? 1 : 0];
   const head = heads[r] ?? (heads[r] = `\x1b[${isBg ? 48 : 38};2;${r};`);
   const mid = RGB_MID[g] ?? (RGB_MID[g] = `${g};`);
   const tail = RGB_TAIL[b] ?? (RGB_TAIL[b] = `${b}m`);
-  return plainFormatter(head + (mid + tail), close);
+  return plainFormatter(head + (mid + tail), isBg ? BG_RESET : FG_RESET);
 };
 
-// Level 1: map a color to one of the basic colors by its strongest channel. hex() additionally
-// knows the pure secondary colors, white and black by name; rgb() never did.
-function basicColor(r, g, b, named) {
-  let code;
-  if (named && r === 255 && g === 255 && b === 0) code = 93;
-  else if (named && r === 255 && g === 0 && b === 255) code = 95;
-  else if (named && r === 0 && g === 255 && b === 255) code = 96;
-  else if (named && r === 255 && g === 255 && b === 255) code = 97;
-  else if (named && r === 0 && g === 0 && b === 0) code = 30;
-  else {
-    const max = Math.max(r, g, b);
-    const bright = max > 127;
-    if (r === max) code = bright ? 91 : 31;
-    else if (g === max) code = bright ? 92 : 32;
-    else code = bright ? 94 : 34;
-  }
-  return plainFormatter(sgr(code), FG_RESET);
-}
+// Colors disabled, or a color that cannot be read: the text as it is
+const plainText = str => (typeof str === 'string' ? str : str == null ? '' : String(str));
+const noColor = () => plainText;
 
-// `basic`: map hex()/rgb() foreground colors to the 16 basic colors (a level 1 instance)
-function createDynamicColors(basic) {
+// The factories of an instance of the given level (1-3). Every color is written in what that
+// level can show: truecolor codes at level 3, the 256-color palette at level 2 and the closest
+// of the 16 basic colors at level 1, for foregrounds and backgrounds alike.
+function createDynamicColors(level) {
+  const mapped = (isBg, r, g, b) => {
+    const meta = metaFromRgb(isBg, r, g, b, level);
+    return plainFormatter(meta.open, meta.close);
+  };
+  const fromRgb = level >= 3 ? trueColor : mapped;
   const fromHex = isBg => color => {
-    const hex = color.replace('#', '');
-    const r = parseInt(hex.slice(0, 2), 16);
-    const g = parseInt(hex.slice(2, 4), 16);
-    const b = parseInt(hex.slice(4, 6), 16);
-    return basic && !isBg ? basicColor(r, g, b, true) : trueColor(isBg, r, g, b);
+    const rgb = parseHexColor(color);
+    return rgb === null ? plainText : fromRgb(isBg, rgb[0], rgb[1], rgb[2]);
   };
-  const fromRgb = isBg => (r, g, b) => {
-    r |= 0;
-    g |= 0;
-    b |= 0;
-    return basic && !isBg ? basicColor(r, g, b, false) : trueColor(isBg, r, g, b);
-  };
+  const fromBytes = isBg => (r, g, b) => fromRgb(isBg, byte(r), byte(g), byte(b));
   const fromHue = (toRgb, isBg) => (h, x, y) => {
     const [r, g, b] = toRgb(h, x, y);
-    return trueColor(isBg, r, g, b);
+    return fromRgb(isBg, byte(r), byte(g), byte(b));
+  };
+  const from256 = isBg => code => {
+    const meta = metaFromAnsi256(isBg, byte(code), level);
+    return plainFormatter(meta.open, meta.close);
+  };
+  // ansi(n): the basic color with index n, 0-7 the normal and 8-15 the bright ones
+  const fromBasic = isBg => code => {
+    const [open, close] = basicPalette(isBg)[(((code | 0) % 16) + 16) % 16];
+    return plainFormatter(open, close);
   };
   return {
     hex: fromHex(false),
     bgHex: fromHex(true),
-    rgb: fromRgb(false),
-    bgRgb: fromRgb(true),
+    rgb: fromBytes(false),
+    bgRgb: fromBytes(true),
     hsl: fromHue(plainHslToRgb, false),
     bgHsl: fromHue(plainHslToRgb, true),
     hsv: fromHue(plainHsvToRgb, false),
     bgHsv: fromHue(plainHsvToRgb, true),
     hwb: fromHue(plainHwbToRgb, false),
     bgHwb: fromHue(plainHwbToRgb, true),
-    ansi256: code => plainFormatter(`\x1b[38;5;${code | 0}m`, FG_RESET),
-    bgAnsi256: code => plainFormatter(`\x1b[48;5;${code | 0}m`, BG_RESET),
-    ansi: code => plainFormatter(sgr(30 + (code | 0)), FG_RESET),
-    bgAnsi: code => plainFormatter(sgr(40 + (code | 0)), BG_RESET),
+    ansi256: from256(false),
+    bgAnsi256: from256(true),
+    ansi: fromBasic(false),
+    bgAnsi: fromBasic(true),
   };
 }
 
 // The factories are built when the first of them is called (most programs only use the named
 // styles) and shared by every instance of the same flavour.
-const DYNAMIC_COLORS = [undefined, undefined];
-const dynamicColors = basic => (DYNAMIC_COLORS[basic ? 1 : 0] ??= createDynamicColors(basic));
-
-// Colors disabled: every factory returns a pass-through
-const noColor = () => str => str || '';
+const DYNAMIC_COLORS = [];
+const dynamicColors = level => (DYNAMIC_COLORS[level] ??= createDynamicColors(level));
 
 // Repeated aurora.hex('#FF5733') calls return the same formatter instead of re-parsing the color.
 // The output depends only on the arguments: the color level is fixed when the instance is created.
-const memoizedColor = eager(function memoizedColor(name, basic) {
+const memoizedColor = eager(function memoizedColor(name, level) {
   let factory;
   let cache;
   return (a, b, c) => {
     if (factory === undefined) {
-      factory = dynamicColors(basic)[name];
+      factory = dynamicColors(level)[name];
       cache = new Map();
     }
     // The cache key of three small non-negative integers (rgb(255, 87, 51), hsl(120, 100, 50)) is
@@ -1029,14 +1028,16 @@ const memoizedColor = eager(function memoizedColor(name, basic) {
 // ---- Instances ----
 
 // `new aurora.Instance({ level })`: a mutable object with the same styles. Its dynamic colors are
-// always truecolor (when enabled) and are not cached.
+// not cached.
+const clampLevel = level => Math.max(0, Math.min(3, level | 0));
+
 class Instance {
   constructor(options = {}) {
-    const level = options.level ?? detectColorLevel();
+    const level = clampLevel(options.level ?? detectColorLevel());
     const enabled = level > 0;
 
     for (const [name, formatter] of colorFormatters()) this[name] = formatter;
-    const colors = enabled ? dynamicColors(false) : undefined;
+    const colors = enabled ? dynamicColors(level) : undefined;
     for (const name of DYNAMIC_COLOR_FACTORIES) this[name] = enabled ? colors[name] : noColor;
 
     this.level = level;
@@ -1060,7 +1061,7 @@ export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
   } else if (arg === true) {
     level = detectColorLevel() || terminalColorLevel() || 1;
   } else if (typeof options.level === 'number') {
-    level = options.level | 0;
+    level = clampLevel(options.level);
   } else if (options.stream) {
     level = detectColorLevelForStream(options.stream);
   } else {
@@ -1077,7 +1078,7 @@ export const createAnsiAuroraLazy = eager(function createAnsiAuroraLazy(arg) {
     ...(isEnabled ? colorFormatters() : plainFormatters()),
   ];
   for (const name of DYNAMIC_COLOR_FACTORIES) {
-    entries.push([name, isEnabled ? memoizedColor(name, level === 1) : noColor]);
+    entries.push([name, isEnabled ? memoizedColor(name, level) : noColor]);
   }
   // Utility methods
   entries.push(['stripColor', stripColor], ['replaceClose', replaceClose]);
