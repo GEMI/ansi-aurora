@@ -19,9 +19,9 @@ export default [
       },
     },
     rules: {
-      // Code style rules
-      indent: ['error', 2, { SwitchCase: 1 }],
-      quotes: ['error', 'single'],
+      // Code style: Prettier formats the code (npm run format). Only what it leaves alone is
+      // checked here, in the form it writes it: a string that contains ' is written with "
+      quotes: ['error', 'single', { avoidEscape: true }],
       semi: ['error', 'always'],
 
       // Best practices

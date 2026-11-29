@@ -1,6 +1,7 @@
 // test-suite.js - Explicit test cases for maximum readability
 import { execFileSync } from 'node:child_process';
 import { Writable } from 'node:stream';
+import { setImmediate } from 'node:timers';
 import { pathToFileURL, URL } from 'node:url';
 
 // The tests compare exact escape codes, so the color level must not depend on where they run
