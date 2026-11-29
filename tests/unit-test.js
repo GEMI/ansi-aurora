@@ -1,5 +1,6 @@
 // test-suite.js - Explicit test cases for maximum readability
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { Writable } from 'node:stream';
 import { setImmediate } from 'node:timers';
 import { pathToFileURL, URL } from 'node:url';
@@ -1051,6 +1052,37 @@ class StreamInstanceTests {
   }
 }
 
+// index.d.ts is written by hand: it must declare what the library exports, no more and no less
+class TypeDeclarationTests {
+  static run(runner) {
+    console.log('\n📐 Testing the type declarations:');
+
+    const declarations = readFileSync(new URL('../index.d.ts', import.meta.url), 'utf8');
+    const declared = [...declarations.matchAll(/^export (?:function|const) (\w+)/gm)].map(
+      m => m[1]
+    );
+    if (/^export default /m.test(declarations)) declared.push('default');
+    const sorted = names => [...new Set(names)].sort().join(' ');
+    runner.assertEqual(
+      sorted(declared),
+      sorted(Object.keys(standalone)),
+      'index.d.ts declares exactly the exports of the library'
+    );
+
+    const styles = declarations.match(/^type BaseColor =(.*);$/m)[1].match(/\w+/g);
+    runner.assertEqual(styles.length, 8, 'index.d.ts lists the eight base colors');
+    for (const name of ['inverse', 'grey', 'bgGrey', 'redBright', 'bgBrightRed', 'bgRedBright']) {
+      runner.assertEqual(typeof aurora[name], 'function', `aurora.${name} exists as declared`);
+    }
+    const instanceKeys = Object.keys(aurora).filter(key => typeof aurora[key]?.close === 'string');
+    runner.assertEqual(
+      instanceKeys.length,
+      10 + 8 * 6 + 4,
+      'style count matches the declared names'
+    );
+  }
+}
+
 // aurora.hex(), aurora.rgb(), ...: written in what the level of the instance can show
 class DynamicColorLevelTests {
   static run(runner) {
@@ -1490,6 +1522,7 @@ async function runAllTests() {
   StreamInstanceTests.run(runner);
   ColorDetectionTests.run(runner);
   DynamicColorLevelTests.run(runner);
+  TypeDeclarationTests.run(runner);
   CompileTests.run(runner);
   StandaloneHelperTests.run(runner);
   await WriterTests.run(runner);

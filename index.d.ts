@@ -1,169 +1,155 @@
-// TypeScript definitions for ansi-aurora
-// Project: https://github.com/ansi-aurora/ansi-aurora
+// Type definitions for ansi-aurora
+
+/** 0: no colors, 1: the 16 basic colors, 2: 256 colors, 3: truecolor (16 million colors). */
+export type ColorLevel = 0 | 1 | 2 | 3;
 
 export interface ColorSupport {
-  level: number;
+  level: ColorLevel;
   hasBasic: boolean;
   has256: boolean;
   has16m: boolean;
 }
 
-export interface SupportsColor {
-  level: number;
-  hasBasic: boolean;
-  has256: boolean;
-  has16m: boolean;
+type BaseColor = 'Black' | 'Red' | 'Green' | 'Yellow' | 'Blue' | 'Magenta' | 'Cyan' | 'White';
+
+export type Modifier =
+  | 'reset'
+  | 'bold'
+  | 'dim'
+  | 'italic'
+  | 'underline'
+  | 'blink'
+  | 'reverse'
+  | 'inverse'
+  | 'hidden'
+  | 'strikethrough';
+
+/** `red`, `brightRed` (also written `redBright`), `gray` (also written `grey`). */
+export type ForegroundColor =
+  | Lowercase<BaseColor>
+  | `bright${BaseColor}`
+  | `${Lowercase<BaseColor>}Bright`
+  | 'gray'
+  | 'grey';
+
+/** `bgRed`, `bgBrightRed` (also written `bgRedBright`), `bgGray` (also written `bgGrey`). */
+export type BackgroundColor =
+  | `bg${BaseColor}`
+  | `bgBright${BaseColor}`
+  | `bg${BaseColor}Bright`
+  | 'bgGray'
+  | 'bgGrey';
+
+export type StyleName = Modifier | ForegroundColor | BackgroundColor;
+
+/**
+ * Styles one value and returns a string. Anything that is not a string is converted with
+ * `String()`; an empty string stays empty.
+ */
+export type Formatter = (text: unknown) => string;
+
+type Styles = { readonly [Name in StyleName]: Style };
+
+/**
+ * A style (`aurora.red`) or a chain of styles (`aurora.red.bold`): call it with the text, or add
+ * another style to the chain.
+ */
+export interface Style extends Styles {
+  (text: unknown): string;
 }
 
-export interface AuroraOptions {
-  level?: number;
-  stream?: NodeJS.WriteStream;
-  perLineReopen?: boolean;
-  joinArgs?: boolean;
+/**
+ * The color functions of an instance. Each returns a formatter for one color, written in what
+ * the level of the instance can show (truecolor, 256 colors or the 16 basic colors).
+ *
+ * The formatter is a plain function: it cannot be chained (`aurora.hex('#f80').bold` does not
+ * exist; write `aurora.bold(aurora.hex('#f80')(text))`, or use the `hex()` export, which chains).
+ */
+export interface ColorFunctions {
+  /** `'#ff8800'`, `'ff8800'` or `'#f80'`. Text in anything else is returned as it is. */
+  hex(color: string): Formatter;
+  /** Channels from 0 to 255. */
+  rgb(red: number, green: number, blue: number): Formatter;
+  /** Hue in degrees, saturation and lightness from 0 to 100. */
+  hsl(hue: number, saturation: number, lightness: number): Formatter;
+  /** Hue in degrees, saturation and value from 0 to 100. */
+  hsv(hue: number, saturation: number, value: number): Formatter;
+  /** Hue in degrees, whiteness and blackness from 0 to 100. */
+  hwb(hue: number, whiteness: number, blackness: number): Formatter;
+  /** A color of the 256-color palette, 0 to 255. */
+  ansi256(index: number): Formatter;
+  /** One of the 16 basic colors by index: 0-7 the normal colors, 8-15 the bright ones. */
+  ansi(index: number): Formatter;
+
+  bgHex(color: string): Formatter;
+  bgRgb(red: number, green: number, blue: number): Formatter;
+  bgHsl(hue: number, saturation: number, lightness: number): Formatter;
+  bgHsv(hue: number, saturation: number, value: number): Formatter;
+  bgHwb(hue: number, whiteness: number, blackness: number): Formatter;
+  bgAnsi256(index: number): Formatter;
+  bgAnsi(index: number): Formatter;
 }
 
-// Base color function type
-export interface ColorFunction {
-  (...text: unknown[]): string;
-  (template: TemplateStringsArray, ...placeholders: unknown[]): string;
+/** What `new aurora.Instance()` creates: the styles and color functions, on a plain object. */
+export interface AuroraInstance extends Styles, ColorFunctions {
+  level: ColorLevel;
+  isColorSupported: boolean;
+  /** `false` when colors are off. */
+  supportsColor: ColorSupport | false;
 }
 
-// Advanced color functions that take parameters
-export interface HexColorFunction {
-  (hex: string): ChainableColorFunction;
-}
-
-export interface RgbColorFunction {
-  (red: number, green: number, blue: number): ChainableColorFunction;
-}
-
-export interface HslColorFunction {
-  (hue: number, saturation: number, lightness: number): ChainableColorFunction;
-}
-
-export interface HsvColorFunction {
-  (hue: number, saturation: number, value: number): ChainableColorFunction;
-}
-
-export interface HwbColorFunction {
-  (hue: number, whiteness: number, blackness: number): ChainableColorFunction;
-}
-
-export interface AnsiColorFunction {
-  (code: number): ChainableColorFunction;
-}
-
-export interface Ansi256ColorFunction {
-  (index: number): ChainableColorFunction;
-}
-
-// Chainable color function that can be chained with other styles
-export interface ChainableColorFunction extends ColorFunction {
-  // Modifiers
-  readonly reset: ChainableColorFunction;
-  readonly bold: ChainableColorFunction;
-  readonly dim: ChainableColorFunction;
-  readonly italic: ChainableColorFunction;
-  readonly underline: ChainableColorFunction;
-  readonly blink: ChainableColorFunction;
-  readonly reverse: ChainableColorFunction;
-  readonly hidden: ChainableColorFunction;
-  readonly strikethrough: ChainableColorFunction;
-
-  // Basic colors
-  readonly black: ChainableColorFunction;
-  readonly red: ChainableColorFunction;
-  readonly green: ChainableColorFunction;
-  readonly yellow: ChainableColorFunction;
-  readonly blue: ChainableColorFunction;
-  readonly magenta: ChainableColorFunction;
-  readonly cyan: ChainableColorFunction;
-  readonly white: ChainableColorFunction;
-  readonly gray: ChainableColorFunction;
-  readonly grey: ChainableColorFunction;
-
-  // Bright colors
-  readonly brightBlack: ChainableColorFunction;
-  readonly brightRed: ChainableColorFunction;
-  readonly brightGreen: ChainableColorFunction;
-  readonly brightYellow: ChainableColorFunction;
-  readonly brightBlue: ChainableColorFunction;
-  readonly brightMagenta: ChainableColorFunction;
-  readonly brightCyan: ChainableColorFunction;
-  readonly brightWhite: ChainableColorFunction;
-
-  // Background colors
-  readonly bgBlack: ChainableColorFunction;
-  readonly bgRed: ChainableColorFunction;
-  readonly bgGreen: ChainableColorFunction;
-  readonly bgYellow: ChainableColorFunction;
-  readonly bgBlue: ChainableColorFunction;
-  readonly bgMagenta: ChainableColorFunction;
-  readonly bgCyan: ChainableColorFunction;
-  readonly bgWhite: ChainableColorFunction;
-  readonly bgGray: ChainableColorFunction;
-  readonly bgGrey: ChainableColorFunction;
-
-  // Bright background colors
-  readonly bgBrightBlack: ChainableColorFunction;
-  readonly bgBrightRed: ChainableColorFunction;
-  readonly bgBrightGreen: ChainableColorFunction;
-  readonly bgBrightYellow: ChainableColorFunction;
-  readonly bgBrightBlue: ChainableColorFunction;
-  readonly bgBrightMagenta: ChainableColorFunction;
-  readonly bgBrightCyan: ChainableColorFunction;
-  readonly bgBrightWhite: ChainableColorFunction;
-
-  // Advanced color functions
-  readonly hex: HexColorFunction;
-  readonly rgb: RgbColorFunction;
-  readonly hsl: HslColorFunction;
-  readonly hsv: HsvColorFunction;
-  readonly hwb: HwbColorFunction;
-  readonly ansi: AnsiColorFunction;
-  readonly ansi256: Ansi256ColorFunction;
-
-  // Background versions of advanced color functions
-  readonly bgHex: HexColorFunction;
-  readonly bgRgb: RgbColorFunction;
-  readonly bgHsl: HslColorFunction;
-  readonly bgHsv: HsvColorFunction;
-  readonly bgHwb: HwbColorFunction;
-  readonly bgAnsi: AnsiColorFunction;
-  readonly bgAnsi256: Ansi256ColorFunction;
-}
-
-// Main Aurora instance interface
-export interface Aurora extends ChainableColorFunction {
-  level: number;
-  readonly supportsColor: boolean;
+/** An ansi-aurora instance. It is frozen: its level is fixed when it is created. */
+export interface Aurora extends Styles, ColorFunctions {
+  /** The color level of this instance. */
+  readonly level: ColorLevel;
   readonly isColorSupported: boolean;
+  /** `false` when colors are off. */
+  readonly supportsColor: ColorSupport | false;
 
-  // Constructor and instance management (these are function references, not types)
-  readonly Instance: any;
-  readonly constructor: any;
+  /** `new aurora.Instance({ level })`: the styles and color functions on a plain object. */
+  readonly Instance: new (options?: { level?: number }) => AuroraInstance;
 
-  // Utility functions
-  stripColor(string: string): string;
-  replaceClose(string: string, close: string, index?: number): string;
-  getSupportsColor(): SupportsColor;
+  /** Removes the ANSI style codes from a string. */
+  stripColor(text: unknown): string;
+  /**
+   * Replaces every `close` in `text` by `replace`, starting at `firstIndex`, the position of
+   * the first one (`text.indexOf(close)`); -1 returns the text as it is.
+   */
+  replaceClose(text: string, close: string, replace: string, firstIndex: number): string;
+  /** The color support of the process as it is now. */
+  getSupportsColor(): ColorSupport;
   compile: typeof compile;
 }
 
-// Lazy Aurora instance (from createAnsiAuroraLazy)
-export interface LazyAurora extends Aurora {
-  // All the same properties as Aurora but with lazy evaluation
+export interface AuroraOptions {
+  /** Use this level instead of detecting one. */
+  level?: number;
+  /** Detect the level for this stream (default: `process.stdout`). */
+  stream?: { isTTY?: boolean; getColorDepth?(): number };
 }
 
-// Function exports
-export function createAurora(options?: AuroraOptions): Aurora;
-export function createAnsiAuroraLazy(enabled?: boolean): LazyAurora;
-export function createAnsiAuroraLazy(options?: AuroraOptions): LazyAurora;
+/**
+ * Creates an instance.
+ *
+ * - no argument: the level is detected for `process.stdout`;
+ * - `{ level }`: that level; `{ stream }`: the level detected for that stream;
+ * - `true`: colors on even where none are detected (at least level 1); `false`: colors off.
+ */
+export function createAnsiAuroraLazy(options?: AuroraOptions | boolean): Aurora;
 
-// Utility functions
-export function stripColor(string: string): string;
-export function replaceClose(string: string, close: string, index?: number): string;
-export function getSupportsColor(): SupportsColor;
+/** The instance for `process.stdout`; also the default export. */
+export const aurora: Aurora;
+export const auroraStdout: Aurora;
+/** The instance for `process.stderr`. */
+export const auroraStderr: Aurora;
+export default aurora;
+
+/** The color support of the process as it was when the library was imported. */
+export const supportsColor: ColorSupport;
+/** The color support of the process as it is now. */
+export function getSupportsColor(): ColorSupport;
+/** Removes the ANSI style codes from a string. */
+export function stripColor(text: unknown): string;
 
 /**
  * Pre-builds a line: runs `fn` once with placeholder arguments and returns a function that only
@@ -193,46 +179,65 @@ export interface Writer {
  * Buffers output for a stream (default: `process.stdout`), so that many lines cost one write
  * instead of one write each. Collected text is written when the current synchronous code ends,
  * when `size` characters (default 16384) have piled up, on `flush()` and at process exit.
+ *
+ * A write that fails does not end the program (the same as `console.log`), unless the program
+ * listens for the `'error'` events of the stream itself.
  */
 export function createWriter(
-  stream?: { write(chunk: string): unknown },
+  stream?: { write(chunk: string, callback?: (error?: Error | null) => void): unknown },
   options?: { size?: number }
 ): Writer;
 
-// Color format functions
-export function hex(hex: string): ChainableColorFunction;
-export function rgb(red: number, green: number, blue: number): ChainableColorFunction;
-export function hsl(hue: number, saturation: number, lightness: number): ChainableColorFunction;
-export function hsv(hue: number, saturation: number, value: number): ChainableColorFunction;
-export function hwb(hue: number, whiteness: number, blackness: number): ChainableColorFunction;
-export function ansi(code: number): ChainableColorFunction;
-export function ansi256(index: number): ChainableColorFunction;
+type ChainedStyles = { readonly [Name in StyleName]: ChainedColor };
 
-// Background color format functions
-export function bgHex(hex: string): ChainableColorFunction;
-export function bgRgb(red: number, green: number, blue: number): ChainableColorFunction;
-export function bgHsl(hue: number, saturation: number, lightness: number): ChainableColorFunction;
-export function bgHsv(hue: number, saturation: number, value: number): ChainableColorFunction;
-export function bgHwb(hue: number, whiteness: number, blackness: number): ChainableColorFunction;
-export function bgAnsi(code: number): ChainableColorFunction;
-export function bgAnsi256(index: number): ChainableColorFunction;
+/**
+ * What the `hex()`, `rgb()`, ... exports return. Unlike the color functions of an instance it
+ * can be chained (`hex('#f80').bold.underline('text')`, `rgb(255, 136, 0).bgHex('#222')('text')`),
+ * joins several arguments with a space and works as a template tag.
+ */
+export interface ChainedColor extends ChainedStyles {
+  (...text: unknown[]): string;
+  (strings: TemplateStringsArray, ...values: unknown[]): string;
 
-// Stream-specific instances (lazy implementation)
-export const auroraStdout: LazyAurora;
-export const auroraStderr: LazyAurora;
+  hex(color: string): ChainedColor;
+  rgb(red: number, green: number, blue: number): ChainedColor;
+  hsl(hue: number, saturation: number, lightness: number): ChainedColor;
+  hsv(hue: number, saturation: number, value: number): ChainedColor;
+  hwb(hue: number, whiteness: number, blackness: number): ChainedColor;
+  ansi256(index: number): ChainedColor;
+  ansi(index: number): ChainedColor;
 
-// Chalk-compatible alias for stdout
-export const aurora: LazyAurora;
-
-// Default export is the main Aurora instance
-declare const defaultAurora: LazyAurora;
-export default defaultAurora;
-
-// Module augmentation for Node.js types
-declare global {
-  namespace NodeJS {
-    interface WriteStream {
-      isTTY?: boolean;
-    }
-  }
+  bgHex(color: string): ChainedColor;
+  bgRgb(red: number, green: number, blue: number): ChainedColor;
+  bgHsl(hue: number, saturation: number, lightness: number): ChainedColor;
+  bgHsv(hue: number, saturation: number, value: number): ChainedColor;
+  bgHwb(hue: number, whiteness: number, blackness: number): ChainedColor;
+  bgAnsi256(index: number): ChainedColor;
+  bgAnsi(index: number): ChainedColor;
 }
+
+// The color exports follow the color support of the process on every call (NO_COLOR and
+// FORCE_COLOR are read each time), where an instance keeps the level it was created with.
+
+/** `'#ff8800'`, `'ff8800'` or `'#f80'`. Text in anything else is returned as it is. */
+export function hex(color: string): ChainedColor;
+/** Channels from 0 to 255. */
+export function rgb(red: number, green: number, blue: number): ChainedColor;
+/** Hue in degrees, saturation and lightness from 0 to 100. */
+export function hsl(hue: number, saturation: number, lightness: number): ChainedColor;
+/** Hue in degrees, saturation and value from 0 to 100. */
+export function hsv(hue: number, saturation: number, value: number): ChainedColor;
+/** Hue in degrees, whiteness and blackness from 0 to 100. */
+export function hwb(hue: number, whiteness: number, blackness: number): ChainedColor;
+/** A color of the 256-color palette, 0 to 255. */
+export function ansi256(index: number): ChainedColor;
+/** One of the 16 basic colors by index: 0-7 the normal colors, 8-15 the bright ones. */
+export function ansi(index: number): ChainedColor;
+
+export function bgHex(color: string): ChainedColor;
+export function bgRgb(red: number, green: number, blue: number): ChainedColor;
+export function bgHsl(hue: number, saturation: number, lightness: number): ChainedColor;
+export function bgHsv(hue: number, saturation: number, value: number): ChainedColor;
+export function bgHwb(hue: number, whiteness: number, blackness: number): ChainedColor;
+export function bgAnsi256(index: number): ChainedColor;
+export function bgAnsi(index: number): ChainedColor;
