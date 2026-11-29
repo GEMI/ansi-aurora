@@ -1170,6 +1170,25 @@ class StandaloneHelperTests {
       'rgb() export with NO_COLOR keeps chained styles'
     );
 
+    // 256 colors: a pure color stays that color (it used to come out as a gray)
+    process.env.FORCE_COLOR = '2';
+    delete process.env.NO_COLOR;
+    const code256 = (r, g, b) => standaloneRgb(r, g, b)('x').slice(7, -7);
+    runner.assertEqual(code256(255, 0, 0), '196', 'rgb() at 256 colors: red');
+    runner.assertEqual(code256(0, 255, 0), '46', 'rgb() at 256 colors: green');
+    runner.assertEqual(code256(0, 0, 255), '21', 'rgb() at 256 colors: blue');
+    runner.assertEqual(code256(255, 255, 0), '226', 'rgb() at 256 colors: yellow');
+    runner.assertEqual(code256(255, 128, 0), '214', 'rgb() at 256 colors: orange');
+    runner.assertEqual(code256(0, 0, 0), '16', 'rgb() at 256 colors: black');
+    runner.assertEqual(code256(255, 255, 255), '231', 'rgb() at 256 colors: white');
+    runner.assertEqual(code256(128, 128, 128), '244', 'rgb() at 256 colors: gray');
+    runner.assertEqual(code256(238, 238, 238), '255', 'rgb() at 256 colors: lightest gray');
+    runner.assertEqual(
+      standaloneHex('#ff0000')('x'),
+      '\u001b[38;5;196mx\u001b[39m',
+      'hex() at 256 colors: red'
+    );
+
     for (const key of ['FORCE_COLOR', 'NO_COLOR']) {
       if (restore[key] === undefined) delete process.env[key];
       else process.env[key] = restore[key];

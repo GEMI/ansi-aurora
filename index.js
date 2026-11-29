@@ -170,9 +170,16 @@ function nearestBasicMeta(isBg, r, g, b) {
   return { open, close, replace: open };
 }
 
+// The 256-color palette: 16 basic colors, a 6x6x6 color cube (16-231) and 24 grays (232-255,
+// from 8 to 238 in steps of 10).
 function rgbToAnsi256(r, g, b) {
-  const gray = Math.round(((r + g + b) / 3 - 8) / 10);
-  if (gray >= 0 && gray <= 23) return 232 + gray;
+  // Only a real gray goes to the gray ramp. (Choosing it by the average of the channels turned
+  // every pure color into a gray: red, green and blue all average 85.)
+  if (r === g && g === b) {
+    if (r < 4) return 16;
+    if (r > 246) return 231;
+    return 232 + Math.min(23, Math.max(0, Math.round((r - 8) / 10)));
+  }
   const to6 = v => Math.round((v / 255) * 5);
   return 16 + 36 * to6(r) + 6 * to6(g) + to6(b);
 }

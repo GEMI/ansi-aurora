@@ -2,6 +2,8 @@
 // output as a reference version of ansi-aurora.
 //
 //   node tests/equivalence.js [--ref=git:HEAD|dir:<path>] [--cases=20000] [--allow-byte-diffs]
+//                             [--show=10]   how many differences to print (a bug fix changes
+//                                           output on purpose: list them all and read them)
 //
 // 1. Every benchmark scenario, byte-compared (stateful scenarios skipped).
 // 2. Random trees of nested calls, chains, concatenations and odd inputs (empty strings, numbers,
@@ -25,6 +27,7 @@ const args = Object.fromEntries(
 const refName = String(args.ref ?? 'git:HEAD');
 const CASES = Number(args.cases ?? 20000);
 const allowByteDiffs = !!args['allow-byte-diffs'];
+const SHOW = Number(args.show ?? 10);
 
 // Environment-dependent paths (hex()/rgb() re-read env per call) must see the same env
 delete process.env.NO_COLOR;
@@ -344,7 +347,7 @@ console.log(`disabled: ${disabledFailures} cases differ from the stripped enable
 console.log(`surface:  ${refSurface.size} API checks, ${surfaceDiffs} differences`);
 if (failures.length) {
   console.log(
-    `\nFAILED (${failures.length} shown below, max 10):\n${failures.slice(0, 10).join('\n')}`
+    `\nFAILED (${failures.length} shown below, max ${SHOW}):\n${failures.slice(0, SHOW).join('\n')}`
   );
   process.exitCode = 1;
 } else {
