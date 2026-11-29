@@ -20,6 +20,7 @@ const {
   ansi: standaloneAnsi,
   bgAnsi: standaloneBgAnsi,
 } = await import('../index.js');
+const standalone = await import('../index.js');
 
 // ============================================================================
 // TEST CONFIGURATION & UTILITIES
@@ -1102,6 +1103,35 @@ class DynamicColorLevelTests {
       'hsl stays within 0-255'
     );
     runner.assertEqual(l3.ansi256(300)('x'), `${E}38;5;255mx${E}39m`, 'ansi256 stays within 0-255');
+
+    // One color math for aurora.hsl() and the hsl() export
+    runner.assertEqual(l3.hsl(-120, 100, 50)('x'), `${E}38;2;0;0;255mx${E}39m`, 'hue -120 is 240');
+    runner.assertEqual(l3.hsv(480, 100, 100)('x'), `${E}38;2;0;255;0mx${E}39m`, 'hue 480 is 120');
+    runner.assertEqual(l3.hwb(0, 20, 20)('x'), `${E}38;2;204;51;51mx${E}39m`, 'hwb(0, 20, 20)');
+    runner.assertEqual(
+      l3.hwb(200, 30, 40)('x'),
+      `${E}38;2;77;127;153mx${E}39m`,
+      'hwb(200, 30, 40)'
+    );
+    runner.assertEqual(l3.hwb(0, 60, 60)('x'), `${E}38;2;128;128;128mx${E}39m`, 'hwb gray');
+    process.env.FORCE_COLOR = '3';
+    for (const [name, args] of [
+      ['hsl', [-120, 100, 50]],
+      ['hsl', [30, 120, 50]],
+      ['hsv', [400, 50, 50]],
+      ['hwb', [200, 30, 40]],
+      ['hwb', [90, 70, 70]],
+      ['rgb', [300, -5, 12.7]],
+      ['hex', ['#f80']],
+      ['ansi256', [244]],
+      ['ansi', [9]],
+    ]) {
+      runner.assertEqual(
+        l3[name](...args)('x'),
+        standalone[name](...args)('x'),
+        `aurora.${name}(${args}) and the ${name}() export agree`
+      );
+    }
 
     // ansi(n): the basic color with index n
     runner.assertEqual(l3.ansi(1)('x'), `${E}31mx${E}39m`, 'ansi(1) => red');

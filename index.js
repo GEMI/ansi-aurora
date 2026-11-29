@@ -95,7 +95,7 @@ const secondComponent = (h, c) => c * (1 - Math.abs(((h / 60) % 2) - 1));
 const clamp01 = x => (x < 0 ? 0 : x > 1 ? 1 : x);
 const wrapHue = h => ((h % 360) + 360) % 360;
 
-// The standalone helpers wrap the hue and clamp the percentages ...
+// The hue is an angle and wraps around (-120 is 240); the percentages are kept within 0-100
 function hslToRgb(h, s, l) {
   h = wrapHue(h);
   s = clamp01(s / 100);
@@ -116,42 +116,15 @@ function hwbToRgb(h, w, bl) {
   h = wrapHue(h);
   w = clamp01(w / 100);
   bl = clamp01(bl / 100);
-  const [ri, gi, bi] = hsvToRgb(h, 100, 100).map(x => x / 255);
-  const inv = w + bl;
-  const f = inv > 1 ? 1 / inv : 1;
-  const r = (ri * (1 - w - bl) + w) * 255 * f;
-  const g = (gi * (1 - w - bl) + w) * 255 * f;
-  const b = (bi * (1 - w - bl) + w) * 255 * f;
-  return [Math.round(r), Math.round(g), Math.round(b)];
-}
-
-// ... while the methods of an instance (aurora.hsl() etc.) use the plain formulas
-function plainHslToRgb(h, s, l) {
-  h %= 360;
-  s /= 100;
-  l /= 100;
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  return hueToRgb(h, c, secondComponent(h, c), l - c / 2);
-}
-
-function plainHsvToRgb(h, s, v) {
-  h %= 360;
-  s /= 100;
-  v /= 100;
-  const c = v * s;
-  return hueToRgb(h, c, secondComponent(h, c), v - c);
-}
-
-function plainHwbToRgb(h, w, bl) {
-  h %= 360;
-  w /= 100;
-  bl /= 100;
-  if (w + bl >= 1) {
-    const gray = Math.round((w / (w + bl)) * 255);
-    return [gray, gray, gray];
+  // Whiteness and blackness that add up to more than 100% are scaled down to 100%: a gray
+  const sum = w + bl;
+  if (sum > 1) {
+    w /= sum;
+    bl /= sum;
   }
-  const c = (1 - bl) * (1 - w);
-  return hueToRgb(h, c, secondComponent(h, c), w);
+  // The pure hue, mixed with white and black
+  const scale = 1 - w - bl;
+  return hsvToRgb(h, 100, 100).map(x => Math.round(x * scale + w * 255));
 }
 
 // The 16 basic colors as [open, close, [r, g, b]] (the xterm palette), for mapping richer colors
@@ -409,7 +382,8 @@ function getCachedOrCreate(cache, key, factory) {
   if (cached) return cached;
 
   const result = factory();
-  cache.set(key, result);
+  // A program that never repeats a color (a gradient over time) must not grow the cache for good
+  if (cache.size < MAX_CACHED_CHAINS) cache.set(key, result);
   return result;
 }
 
@@ -419,6 +393,7 @@ function getCachedOrCreate(cache, key, factory) {
 // arguments and tagged templates, and they follow the color level of the process on every call.
 
 const DYNAMIC_CACHE = new Map();
+const MAX_CACHED_CHAINS = 4096;
 const buildCacheKey = (kind, val, isBg, level, base) =>
   `${kind}:${isBg ? 1 : 0}:${level}:${val}|${base.join(',')}`;
 
@@ -986,12 +961,12 @@ function createDynamicColors(level) {
     bgHex: fromHex(true),
     rgb: fromBytes(false),
     bgRgb: fromBytes(true),
-    hsl: fromHue(plainHslToRgb, false),
-    bgHsl: fromHue(plainHslToRgb, true),
-    hsv: fromHue(plainHsvToRgb, false),
-    bgHsv: fromHue(plainHsvToRgb, true),
-    hwb: fromHue(plainHwbToRgb, false),
-    bgHwb: fromHue(plainHwbToRgb, true),
+    hsl: fromHue(hslToRgb, false),
+    bgHsl: fromHue(hslToRgb, true),
+    hsv: fromHue(hsvToRgb, false),
+    bgHsv: fromHue(hsvToRgb, true),
+    hwb: fromHue(hwbToRgb, false),
+    bgHwb: fromHue(hwbToRgb, true),
     ansi256: from256(false),
     bgAnsi256: from256(true),
     ansi: fromBasic(false),
