@@ -892,8 +892,10 @@ const isPlainText = x => typeof x === 'string' && x.length !== 0 && x.indexOf('\
 const isPlainValue = x =>
   typeof x === 'string' ? x.length !== 0 && x.indexOf('\x1b') === -1 : typeof x === 'number';
 
-export function compile(fn, arity = fn.length) {
+export function compile(fn, arity) {
+  // Checked before fn.length is read: compile(null) must fail with this message
   if (typeof fn !== 'function') throw new TypeError('compile() expects a function');
+  if (arity === undefined) arity = fn.length;
   if (!(arity >= 1 && arity <= 16)) return fn;
   const line = probeLine(fn, arity, HOLE_MARKS[0]);
   // Two different placeholder sets must give the same pieces, and every argument must be placed

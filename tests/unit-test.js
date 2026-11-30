@@ -1602,6 +1602,20 @@ class CompileTests {
     runner.assertEqual(compile(rest), rest, 'unknown arity is kept as is');
     runner.assertEqual(compile(rest, 2)('a', 'b'), rest('a', 'b'), 'explicit arity');
 
+    for (const notAFunction of [null, undefined, 'text']) {
+      let message = 'no error';
+      try {
+        compile(notAFunction);
+      } catch (error) {
+        message = `${error.name}: ${error.message}`;
+      }
+      runner.assertEqual(
+        message,
+        'TypeError: compile() expects a function',
+        `compile(${notAFunction}) says what it expects`
+      );
+    }
+
     const off = createAurora(false);
     const offLine = (x, y) => `${off.red(x)} ${off.bold(y)}`;
     runner.assertEqual(off.compile(offLine)('a', 'b'), 'a b', 'works with colors disabled');
