@@ -1194,6 +1194,26 @@ class DynamicColorLevelTests {
       `${E}38;5;196mx${E}39m`,
       'new Instance({ level: 2 }) writes 256-color codes'
     );
+    // The process of the tests is at level 3: an Instance follows its own level
+    const plain = new aurora.Instance({ level: 0 });
+    runner.assertEqual(plain.red('x'), 'x', 'new Instance({ level: 0 }): a style returns the text');
+    runner.assertEqual(plain.red.bold.bgBlue('x'), 'x', 'new Instance({ level: 0 }): a chain too');
+    runner.assertEqual(plain.hex('#ff0000')('x'), 'x', 'new Instance({ level: 0 }): hex() too');
+    runner.assertEqual(plain.supportsColor, false, 'new Instance({ level: 0 }).supportsColor');
+    runner.assertEqual(
+      plain.isColorSupported,
+      false,
+      'new Instance({ level: 0 }).isColorSupported'
+    );
+    const basic = new aurora.Instance({ level: 1 });
+    runner.assertEqual(basic.red.bold('x'), `${E}31m${E}1mx${E}22m${E}39m`, 'Instance at level 1');
+    runner.assertEqual(
+      JSON.stringify(basic.supportsColor),
+      '{"level":1,"hasBasic":true,"has256":false,"has16m":false}',
+      'new Instance({ level: 1 }).supportsColor is the level of the object'
+    );
+    basic.label = basic.bold;
+    runner.assertEqual(basic.label('x'), `${E}1mx${E}22m`, 'an Instance can be extended');
   }
 }
 

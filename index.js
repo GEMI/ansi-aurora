@@ -1042,12 +1042,15 @@ class Instance {
     const level = clampLevel(options.level ?? detectColorLevel());
     const enabled = level > 0;
 
-    for (const [name, formatter] of colorFormatters()) this[name] = formatter;
+    // Without colors every style returns its text, as on a frozen instance
+    const formatters = enabled ? colorFormatters() : plainFormatters();
+    for (const [name, formatter] of formatters) this[name] = formatter;
     const colors = enabled ? dynamicColors(level) : undefined;
     for (const name of DYNAMIC_COLOR_FACTORIES) this[name] = enabled ? colors[name] : noColor;
 
     this.level = level;
-    this.supportsColor = enabled ? getSupportsColor() : false;
+    // What this object supports, not what the process does
+    this.supportsColor = enabled ? levelInfo(level) : false;
     this.isColorSupported = enabled;
   }
 }
