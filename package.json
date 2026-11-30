@@ -1,6 +1,6 @@
 {
   "name": "ansi-aurora",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Ultra-fast ANSI color library for terminal output",
   "main": "dist/index.js",
   "types": "index.d.ts",
