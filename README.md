@@ -203,7 +203,8 @@ console.log(logLine('12:00:01', 'request served', '5ms'));
 Rules:
 
 - `fn` must only put its arguments into the text. You can use colors, template literals and concatenation.
-- Do not change or measure an argument in `fn` (`trim`, `padEnd`, `toFixed`). Format the value before you pass it. `compile` finds some of these operations and then returns `fn` unchanged. It cannot find all of them.
+- Do not change or measure an argument in `fn` (`trim`, `padEnd`, `toFixed`). Format the value before you pass it.
+- `compile` tests `fn` for such operations. If it finds one, it returns `fn` unchanged. The test finds the usual operations (pad, trim, cut, change of case, escape), but not all possible operations.
 - Do not select a style from the value of an argument in `fn` (`level === 'ERROR' ? red(level) : green(level)`). Compile one function for each case, and select the function outside `fn`.
 - If `fn` has rest parameters or default parameters, give the number of arguments as the second parameter.
 

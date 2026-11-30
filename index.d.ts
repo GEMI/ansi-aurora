@@ -157,9 +157,10 @@ export function stripColor(text: unknown): string;
  * Pre-builds a line: runs `fn` once with placeholder arguments and returns a function that only
  * joins the pre-built pieces with its arguments. The result is exactly what `fn` returns.
  *
- * `fn` must only place its arguments (through colors, templates, concatenation). If it measures or
- * transforms them, `compile` returns `fn` unchanged. Do not branch on an argument's value inside
- * `fn`: probing cannot detect that.
+ * `fn` must only place its arguments (through colors, templates, concatenation). `compile` probes
+ * `fn` and returns it unchanged if it measures or transforms them (pads, trims, cuts, changes
+ * case, escapes); probing finds the usual transformations, not every possible one. Do not branch
+ * on an argument's value inside `fn`: probing cannot detect that.
  *
  * @param arity number of arguments, when `fn.length` does not tell (rest/default parameters)
  */

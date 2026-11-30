@@ -1566,6 +1566,33 @@ class CompileTests {
 
     const padded = x => c.red(x.padEnd(6));
     runner.assertEqual(compile(padded), padded, 'a function that transforms its argument is kept');
+    // Transformations that leave the first two placeholders as they are
+    const TRANSFORMS = {
+      trims: x => c.red(x.trim()),
+      'trims the end': x => `${c.red(x.trimEnd())} `,
+      'pads to a short width': x => c.red(x.padEnd(4)),
+      'pads at the start': x => c.red(x.padStart(2)),
+      'cuts long text': x => c.red(x.length > 20 ? `${x.slice(0, 20)}...` : x),
+      slices: x => c.red(x.slice(0, 200)),
+      lowercases: x => c.red(x.toLowerCase()),
+      uppercases: x => c.red(x.toUpperCase()),
+      capitalizes: x => c.red(x[0].toUpperCase() + x.slice(1)),
+      'collapses white space': x => c.red(x.replace(/\s+/g, ' ')),
+      'takes the first line': x => c.red(x.split('\n')[0]),
+      'escapes HTML': x => c.red(x.replace(/&/g, '&amp;').replace(/</g, '&lt;')),
+      'uses its argument as a replace() pattern': x => c.red('[{}]'.replace('{}', x)),
+    };
+    for (const [what, transform] of Object.entries(TRANSFORMS)) {
+      runner.assertEqual(compile(transform), transform, `a function that ${what} is kept`);
+    }
+    const both = (x, y) => `${c.red(x)} ${c.bold(y.trim())}`;
+    runner.assertEqual(compile(both), both, 'a transformation of the second argument is found');
+    for (const args of [
+      ['  T  ', 'Mixed Case', 'x'.repeat(5000)],
+      ['a', 'b\nc', '<&>$&'],
+    ]) {
+      runner.assertEqual(fast(...args), line(...args), `compiled line: ${args[1]} is placed as is`);
+    }
     const unused = (x, _y) => c.red(x);
     runner.assertEqual(compile(unused), unused, 'a function that drops an argument is kept');
     const derived = x => `${c.red(x)} ${x * 2}`;

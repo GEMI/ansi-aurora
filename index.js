@@ -826,14 +826,32 @@ const plainFormatters = eager(function plainFormatters() {
 // The result is exactly fn's result. Anything the pieces cannot reproduce goes through fn itself:
 // arguments that are empty, contain an escape code or are not plain strings (or numbers, when fn
 // places numbers unchanged). If fn does more than place its arguments (it measures, transforms,
-// repeats work per call), compile() notices while probing and returns fn unchanged. The one thing
-// probing cannot see is a branch on an argument's VALUE (`x === 'ERROR' ? red(x) : green(x)`):
-// keep such decisions outside the compiled function.
+// repeats work per call), compile() returns fn unchanged where probing shows it (see SHAPE_MARKS
+// below). What probing cannot see is a branch on an argument's VALUE
+// (`x === 'ERROR' ? red(x) : green(x)`): keep such decisions outside the compiled function.
 //
 // The placeholders are one-byte control characters on purpose: a placeholder outside Latin-1 would
 // turn every piece cut from the probe output into a two-byte string, and with it every line built
 // from them (twice the memory, and a much slower UTF-8 encode when the line is written).
-const HOLE_MARKS = [i => `\x1ea${i}\x1f`, i => `\x1cbb${i}zz\x1d`, i => 918273645.25 + i];
+// The second one starts and ends with a letter: a function that capitalizes changes it.
+const HOLE_MARKS = [i => `\x1ea${i}\x1f`, i => `bb\x1c${i}\x1dzz`, i => 918273645.25 + i];
+
+// A function that changes its arguments must not be compiled, and the two placeholders above
+// only show a change that depends on their own shape: padEnd(6) pads the first and not the
+// second. Whatever leaves both alone went unnoticed (trim(), padEnd(4), a cut after 20 characters,
+// toLowerCase()), and the compiled function then left that step out. So fn is also run with
+// arguments of two more shapes, and each must come out as it went in:
+// - a single character: padding to any width and every "shorter than" test change it;
+// - a long one with white space around it and in it, letters of both cases, a line break, and
+//   the characters that escaping and replace() patterns treat specially: trimming, cutting,
+//   "longer than" tests, case changes, white-space clean-up and escaping change it.
+// This finds the usual transformations, not every possible one: fn is still expected to only
+// place its arguments.
+const SHAPE_MARKS = [
+  // \x01-\x08 and \x0e-\x15: no white space, no ESC
+  i => String.fromCharCode(i < 8 ? 1 + i : 6 + i),
+  i => ` \t\x1caZ${i}zA  &<>"'$&\n${'x'.repeat(4096)}\x1d\t `,
+];
 
 function probeLine(fn, arity, mark) {
   const args = [];
@@ -882,6 +900,8 @@ export function compile(fn, arity = fn.length) {
   if (line === null || !sameLine(line, probeLine(fn, arity, HOLE_MARKS[1]))) return fn;
   const { pieces, order } = line;
   for (let i = 0; i < arity; i++) if (!order.includes(i)) return fn;
+  // Arguments of other shapes must be placed the same way
+  for (const mark of SHAPE_MARKS) if (!sameLine(line, probeLine(fn, arity, mark))) return fn;
   const ok = sameLine(line, probeLine(fn, arity, HOLE_MARKS[2])) ? isPlainValue : isPlainText;
 
   // Hand-unrolled for the common shape (each argument placed once, in order): no loop, no array
