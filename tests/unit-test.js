@@ -1308,6 +1308,30 @@ class StandaloneHelperTests {
       'rgb() export joins arguments'
     );
 
+    // A color added to a chain keeps the colors the chain already has: two chains that differ
+    // only in an earlier color are two formatters (they used to share one cache entry)
+    const E = '\u001b[';
+    runner.assertEqual(
+      standaloneHex('#ff0000').bgHex('#0000ff')('x'),
+      `${E}38;2;255;0;0m${E}48;2;0;0;255mx${E}49m${E}39m`,
+      'hex().bgHex(): red on blue'
+    );
+    runner.assertEqual(
+      standaloneHex('#00ff00').bgHex('#0000ff')('x'),
+      `${E}38;2;0;255;0m${E}48;2;0;0;255mx${E}49m${E}39m`,
+      'hex().bgHex(): green on the same blue is green'
+    );
+    runner.assertEqual(
+      standaloneRgb(1, 2, 3).bold.bgAnsi(4)('x') === standaloneRgb(3, 2, 1).bold.bgAnsi(4)('x'),
+      false,
+      'rgb().bold.bgAnsi(): the first color is kept behind a named style too'
+    );
+    runner.assertEqual(
+      standaloneHex('#00ff00').bgHex('#0000ff'),
+      standaloneHex('#00ff00').bgHex('#0000ff'),
+      'hex().bgHex(): the same chain is the same formatter'
+    );
+
     // The standalone helpers follow the environment on every call
     process.env.NO_COLOR = '1';
     runner.assertEqual(standaloneHex('#ff0000')('x'), 'x', 'hex() export with NO_COLOR is plain');

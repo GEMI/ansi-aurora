@@ -394,8 +394,16 @@ function getCachedOrCreate(cache, key, factory) {
 
 const DYNAMIC_CACHE = new Map();
 const MAX_CACHED_CHAINS = 4096;
-const buildCacheKey = (kind, val, isBg, level, base) =>
-  `${kind}:${isBg ? 1 : 0}:${level}:${val}|${base.join(',')}`;
+// The styles a chain already has are part of the key: a named style by its name, a color by its
+// open code. (Joining the list itself wrote every color as '[object Object]', so two chains that
+// differed only in an earlier color shared one entry, and the second one got the first one's color.)
+const buildCacheKey = (kind, val, isBg, level, base) => {
+  let key = `${kind}:${isBg ? 1 : 0}:${level}:${val}|`;
+  for (let i = 0; i < base.length; i++) {
+    key += `${typeof base[i] === 'string' ? base[i] : base[i].open},`;
+  }
+  return key;
+};
 
 const CHAIN_PROTO = {};
 
