@@ -259,8 +259,9 @@ const FLAG_LEVEL = argv.includes('--no-color')
         ? 1
         : -1;
 
-// What the environment says about the terminal the program was started from. Only asked once it
-// is known that the output goes to a terminal, or that colors are wanted regardless.
+// What the environment says about the terminal the program was started from. Only asked where a
+// stream cannot tell how many colors it has, or where colors are wanted for something that is not
+// a terminal.
 const terminalColorLevel = eager(function terminalColorLevel() {
   const term = env.TERM || '';
   if (term === 'dumb') return 0;
@@ -268,9 +269,9 @@ const terminalColorLevel = eager(function terminalColorLevel() {
   return /256(color)?/i.test(term) ? 2 : 1;
 });
 
-// What the user asked for decides before anything is detected (undefined: nothing was asked for).
-// NO_COLOR and --no-color switch colors off; FORCE_COLOR and the --color flags switch them on,
-// also where the output is not a terminal.
+// What the user asked for decides before anything is detected (undefined: no level was asked
+// for). NO_COLOR and --no-color switch colors off; FORCE_COLOR, --color=256 and --color=16m name
+// a level, also where the output is not a terminal. A bare --color names none: see below.
 const forcedColorLevel = eager(function forcedColorLevel() {
   if (env.NO_COLOR || FLAG_LEVEL === 0) return 0;
   const force = env.FORCE_COLOR;
@@ -281,24 +282,13 @@ const forcedColorLevel = eager(function forcedColorLevel() {
     if (Number.isInteger(n)) return Math.max(0, Math.min(3, n));
   }
   if (FLAG_LEVEL > 1) return FLAG_LEVEL;
-  // A bare --color: on, as rich as the terminal seems to be
-  if (FLAG_LEVEL === 1) return terminalColorLevel() || 1;
   return undefined;
 });
 
-// Colors only go to a terminal. Output that is piped into another program or redirected to a
-// file stays plain text, whatever the environment says about the terminal the program was
-// started from (COLORTERM and TERM are set there too).
-const detectColorLevel = eager(function detectColorLevel() {
-  const forced = forcedColorLevel();
-  if (forced !== undefined) return forced;
-  // process.stdout is only touched when nothing else decides: creating the stream is not free
-  return (p.stdout || {}).isTTY ? terminalColorLevel() : 0;
-});
-
-const detectColorLevelForStream = eager(function detectColorLevelForStream(stream) {
-  const forced = forcedColorLevel();
-  if (forced !== undefined) return forced;
+// What a stream can show. Colors only go to a terminal: output that is piped into another program
+// or redirected to a file stays plain text, whatever the environment says about the terminal the
+// program was started from (COLORTERM and TERM are set there too).
+const streamColors = eager(function streamColors(stream) {
   if (!stream) return 0;
   // A terminal stream of Node knows how many colors it has: 1 bit is two colors (a monochrome
   // or dumb terminal: no colors), 4 bits are the 16 basic ones
@@ -309,6 +299,37 @@ const detectColorLevelForStream = eager(function detectColorLevelForStream(strea
     } catch {}
   }
   return stream.isTTY ? terminalColorLevel() : 0;
+});
+
+// The level of a stream when no level was asked for. A bare --color switches colors on, also
+// where the output is not a terminal: with what the stream can show, else with what the
+// environment says, and with the 16 basic colors at least. (It used to look at the environment
+// only, and gave a terminal fewer colors than the same terminal got without the flag wherever
+// TERM says less than the stream knows.)
+const streamColorLevel = eager(function streamColorLevel(stream) {
+  const level = streamColors(stream);
+  return FLAG_LEVEL === 1 ? level || terminalColorLevel() || 1 : level;
+});
+
+const detectColorLevelForStream = eager(function detectColorLevelForStream(stream) {
+  const forced = forcedColorLevel();
+  return forced !== undefined ? forced : streamColorLevel(stream);
+});
+
+// The level of the process: that of process.stdout. It is what the default instance has, what
+// the supportsColor export says and what the hex(), rgb(), ... exports write. (The exports used
+// to ask the environment only, and disagreed with the instance in every terminal whose stream
+// knows more than TERM says: level 1 next to an instance at level 2 or 3.)
+//
+// NO_COLOR and FORCE_COLOR are read on every call. What the terminal can show is asked once: it
+// does not change while the program runs, and asking costs more than a microsecond (Node reads a
+// dozen environment variables), which every call of an export would pay.
+// process.stdout is only touched when nothing else decides: creating the stream is not free.
+let stdoutLevel;
+const detectColorLevel = eager(function detectColorLevel() {
+  const forced = forcedColorLevel();
+  if (forced !== undefined) return forced;
+  return (stdoutLevel ??= streamColorLevel(p.stdout));
 });
 
 const levelInfo = eager(function levelInfo(level) {
@@ -1249,9 +1270,7 @@ export const bgAnsi = standalone('bgAnsi');
 
 // Stream-aware singletons. Instances are frozen and hold no state besides their level, so when
 // both streams support the same level (the usual case) they are one and the same instance.
-export const auroraStdout = createAurora({
-  stream: p.stdout,
-});
+export const auroraStdout = createAurora();
 
 const stderrLevel = p.stderr ? detectColorLevelForStream(p.stderr) : detectColorLevel();
 export const auroraStderr =

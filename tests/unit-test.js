@@ -1267,9 +1267,8 @@ class ColorDetectionTests {
       'an empty NO_COLOR is not set'
     );
 
-    // true and false as the argument decide whatever is detected
-    runner.assertEqual(levelFor({}, true), 1, 'createAurora(true) colors a pipe');
-    runner.assertEqual(levelFor(rich, true), 3, 'createAurora(true) uses what TERM says');
+    // true and false as the argument decide whatever is detected. (What createAurora(true) gives
+    // where nothing is asked for depends on the output of the process: see the piped runs below.)
     runner.assertEqual(levelFor({ NO_COLOR: '1' }, true), 1, 'createAurora(true) with NO_COLOR');
     runner.assertEqual(
       levelFor({ FORCE_COLOR: '3' }, false),
@@ -1282,12 +1281,13 @@ class ColorDetectionTests {
     const library = new URL('../index.js', import.meta.url).href;
     const script = `const m = await import(${JSON.stringify(library)});
       process.stdout.write(m.default.level + m.default.red('x') + m.hex('#ff0000')('y'));`;
-    const run = (vars, ...flags) =>
+    const runScript = (code, vars, ...flags) =>
       withEnv(vars, () =>
-        execFileSync(process.execPath, ['--input-type=module', '-e', script, '--', ...flags], {
+        execFileSync(process.execPath, ['--input-type=module', '-e', code, '--', ...flags], {
           encoding: 'utf8',
         })
       );
+    const run = (vars, ...flags) => runScript(script, vars, ...flags);
     const RED_X = '\u001b[31mx\u001b[39m';
     runner.assertEqual(run(rich), '0xy', 'piped process: plain text');
     runner.assertEqual(run({ ...rich, FORCE_COLOR: 'false' }), '0xy', 'piped, FORCE_COLOR=false');
@@ -1304,6 +1304,56 @@ class ColorDetectionTests {
       run({ FORCE_COLOR: '1' }, '--color=16m').slice(0, 1),
       '1',
       'FORCE_COLOR over flags'
+    );
+
+    const forced = `const m = await import(${JSON.stringify(library)});
+      process.stdout.write(String(m.createAurora(true).level));`;
+    runner.assertEqual(runScript(forced, {}), '1', 'createAurora(true) colors a pipe');
+    runner.assertEqual(runScript(forced, rich), '3', 'createAurora(true) uses what TERM says');
+
+    // One answer for the process. The default instance, the supportsColor export and the hex()
+    // export all follow process.stdout: here a terminal that knows more colors than TERM says
+    // (the exports used to read TERM only, and wrote basic colors next to a truecolor instance).
+    const terminalWith = depth => `process.stdout.isTTY = true;
+      process.stdout.getColorDepth = () => ${depth};
+      const m = await import(${JSON.stringify(library)});
+      const out = [m.default.level, m.supportsColor.level, m.getSupportsColor().level];
+      out.push(m.createAurora().level, new m.default.Instance().level, m.auroraStdout.level);
+      out.push(m.hex('#ff8800')('x') === m.default.hex('#ff8800')('x'));
+      // NO_COLOR and FORCE_COLOR are still read on every call
+      process.env.NO_COLOR = '1';
+      out.push(m.getSupportsColor().level, m.hex('#ff8800')('x'));
+      delete process.env.NO_COLOR;
+      process.env.FORCE_COLOR = '1';
+      out.push(m.getSupportsColor().level);
+      delete process.env.FORCE_COLOR;
+      out.push(m.getSupportsColor().level, m.default.level);
+      process.stdout.write(out.join(' '));`;
+    const plainTerm = { TERM: 'xterm' };
+    runner.assertEqual(
+      runScript(terminalWith(24), plainTerm),
+      '3 3 3 3 3 3 true 0 x 1 3 3',
+      'a truecolor terminal with TERM=xterm: instance and exports agree on level 3'
+    );
+    runner.assertEqual(
+      runScript(terminalWith(8), plainTerm),
+      '2 2 2 2 2 2 true 0 x 1 2 2',
+      'a 256-color terminal with TERM=xterm: instance and exports agree on level 2'
+    );
+    runner.assertEqual(
+      runScript(terminalWith(24), plainTerm, '--color'),
+      '3 3 3 3 3 3 true 0 x 1 3 3',
+      '--color in a truecolor terminal keeps the colors of the terminal'
+    );
+    runner.assertEqual(
+      runScript(terminalWith(1), plainTerm, '--color'),
+      '1 1 1 1 1 1 true 0 x 1 1 1',
+      '--color in a terminal without colors is level 1'
+    );
+    runner.assertEqual(
+      runScript(terminalWith(24), { ...rich, FORCE_COLOR: '2' }),
+      '2 2 2 2 2 2 true 0 x 1 3 2',
+      'FORCE_COLOR decides before the terminal is asked'
     );
 
     withEnv(restore, () => {});

@@ -151,7 +151,7 @@ For the default instance, the first rule that applies sets the level:
 3. The command line has a color flag:
    - `--color=256`: level 2
    - `--color=16m`: level 3
-   - `--color`: the level that `TERM` and `COLORTERM` show, with a minimum of level 1
+   - `--color`: the level that the terminal supports, with a minimum of level 1. If the output is not a terminal, `TERM` and `COLORTERM` set the level.
 4. The output is a terminal: the level that the terminal supports.
 5. The output is not a terminal (a pipe or a file): **level 0**.
 
@@ -173,8 +173,8 @@ createAurora(false); // colors off
 ```
 
 - Instances are frozen. `new aurora.Instance({ level })` makes an object with the same styles that you can change.
-- The `supportsColor` export is the color support of the process at import.
-- `getSupportsColor()` returns the color support of the process at the time of the call.
+- The `supportsColor` export is the color support of the process at import. It agrees with the default instance.
+- `getSupportsColor()` returns the color support of the process at the time of the call. It reads `NO_COLOR` and `FORCE_COLOR` on each call. It reads the level of the terminal only one time.
 - In a browser there is no `process`, and the default instance has level 0. If the output accepts ANSI codes, use `createAurora({ level: 3 })`.
 
 ## API
