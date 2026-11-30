@@ -1337,9 +1337,35 @@ class StandaloneHelperTests {
     runner.assertEqual(standaloneHex('#ff0000')('x'), 'x', 'hex() export with NO_COLOR is plain');
     runner.assertEqual(
       standaloneRgb(1, 2, 3).bold('x'),
-      '\u001b[1mx\u001b[22m',
-      'rgb() export with NO_COLOR keeps chained styles'
+      'x',
+      'rgb() export with NO_COLOR: chained styles are plain too'
     );
+    runner.assertEqual(
+      standaloneHex('#ff0000').bold.underline.bgBlue('a', 'b'),
+      'a b',
+      'hex() export with NO_COLOR: a longer chain is plain, arguments are still joined'
+    );
+    runner.assertEqual(
+      standaloneHex('#ff0000').bold.bgHex('#0000ff')('x'),
+      'x',
+      'hex() export with NO_COLOR: a color after a named style is plain'
+    );
+    // A formatter belongs to the level it was made for, like an instance
+    delete process.env.NO_COLOR;
+    const madeWithColors = standaloneHex('#ff0000');
+    process.env.NO_COLOR = '1';
+    runner.assertEqual(
+      madeWithColors.bold('x'),
+      '\u001b[38;2;255;0;0m\u001b[1mx\u001b[22m\u001b[39m',
+      'a formatter made with colors keeps them, and so do the styles chained to it'
+    );
+    delete process.env.NO_COLOR;
+    runner.assertEqual(
+      standaloneHex('nope').bold('x'),
+      '\u001b[1mx\u001b[22m',
+      'colors on: a color that cannot be read leaves the other styles of the chain'
+    );
+    process.env.NO_COLOR = '1';
 
     // ansi() and bgAnsi(): the basic color with that index, plain text when colors are off
     delete process.env.NO_COLOR;
@@ -1353,11 +1379,24 @@ class StandaloneHelperTests {
     runner.assertEqual(standaloneBgAnsi(4)('x'), 'x', 'bgAnsi() export with NO_COLOR is plain');
     runner.assertEqual(
       standaloneAnsi(1).bold('x'),
-      '\u001b[1mx\u001b[22m',
-      'ansi() export with NO_COLOR keeps chained styles'
+      'x',
+      'ansi() export with NO_COLOR: chained styles are plain too'
     );
     delete process.env.NO_COLOR;
     runner.assertEqual(standaloneAnsi(1)('x'), '\u001b[31mx\u001b[39m', 'ansi() follows the env');
+    // ansi() has the same codes at levels 1 to 3, but what is chained to it has not
+    process.env.FORCE_COLOR = '1';
+    runner.assertEqual(
+      standaloneAnsi(2).rgb(255, 0, 0)('x'),
+      '\u001b[32m\u001b[91mx\u001b[39m\u001b[39m',
+      'ansi().rgb() at level 1: a basic color'
+    );
+    process.env.FORCE_COLOR = '3';
+    runner.assertEqual(
+      standaloneAnsi(2).rgb(255, 0, 0)('x'),
+      '\u001b[32m\u001b[38;2;255;0;0mx\u001b[39m\u001b[39m',
+      'ansi().rgb() at level 3 afterwards: truecolor'
+    );
 
     // 256 colors: a pure color stays that color (it used to come out as a gray)
     process.env.FORCE_COLOR = '2';

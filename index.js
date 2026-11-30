@@ -407,7 +407,9 @@ const buildCacheKey = (kind, val, isBg, level, base) => {
 
 const CHAIN_PROTO = {};
 
-function makeChainFrom(styleKeys, perLineReopen = false) {
+// `level` is the color level the chain was made for. The chain keeps it (_aaLevel): what is added
+// to the chain later belongs to the same level, so a chain made with colors off stays plain.
+function makeChainFrom(styleKeys, perLineReopen, level) {
   const metas = styleKeys.map(k => (typeof k === 'string' ? STYLES[k] : k));
   const openCombined = metas.map(m => m.open).join('');
   const closeCombined = metas
@@ -460,6 +462,10 @@ function makeChainFrom(styleKeys, perLineReopen = false) {
     value: perLineReopen,
     enumerable: false,
   });
+  Object.defineProperty(chainFormatter, '_aaLevel', {
+    value: level,
+    enumerable: false,
+  });
   return Object.setPrototypeOf(chainFormatter, CHAIN_PROTO);
 }
 
@@ -478,7 +484,7 @@ function createCachedColorFunction(name, metaGenerator, valueProcessor, isBg) {
         const key = buildCacheKey(name, String(processedValue), isBg, level, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
-          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
+          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen), level)
         );
       };
     },
@@ -500,7 +506,7 @@ function addDynamicBuilder(name, toRgb, isBg) {
         const key = buildCacheKey(name, `${r},${g},${b}`, isBg, level, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
-          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
+          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen), level)
         );
       };
     },
@@ -524,10 +530,12 @@ function createBasicAnsiFunction(name, isBg) {
           const [open, close] = basicPalette(isBg)[idx];
           meta = { open, close, replace: open };
         }
-        const key = buildCacheKey(name, idx, isBg, level > 0 ? 1 : 0, base);
+        // The codes are the same at every level with colors, but the chain is not: it keeps
+        // its level for the colors that are added to it
+        const key = buildCacheKey(name, idx, isBg, level, base);
 
         return getCachedOrCreate(DYNAMIC_CACHE, key, () =>
-          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen))
+          makeChainFrom(base.concat(meta), !!(self && self._aaPerLineReopen), level)
         );
       };
     },
@@ -547,7 +555,16 @@ function setUpStandaloneHelpers() {
       configurable: true, // Must be configurable to allow defineProperty caching
       get() {
         const base = this && this._aaStyles ? this._aaStyles : [];
-        const cached = makeChainFrom(base.concat(key), !!(this && this._aaPerLineReopen));
+        // With colors off a named style has no codes either: hex('#f00').bold(text) is the
+        // text, like aurora.bold(text) of an instance without colors. (The chain used to
+        // write the codes of its named styles to pipes, files and under NO_COLOR.)
+        const level =
+          this && typeof this._aaLevel === 'number' ? this._aaLevel : detectColorLevel();
+        const cached = makeChainFrom(
+          base.concat(level > 0 ? key : NO_STYLE),
+          !!(this && this._aaPerLineReopen),
+          level
+        );
 
         cacheProperty(this, key, cached);
 
